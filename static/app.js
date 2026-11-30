@@ -421,7 +421,9 @@ function summaryLine(d) {
   const reasons = d.risk_reasons || [];
   const failures = d.failures || [];
   // ① 예외 상황
-  if (reasons.some((r) => r.tier === "confirmed")) return "피싱 신고 목록에 등록된 주소예요. 점수와 관계없이 위험으로 판정했어요.";
+  // 킬 스위치(tier=confirmed)는 두 가지: 피싱 신고 목록 등재, 안내문과 페이지 목적 강한 불일치(12/1)
+  if (reasons.some((r) => r.id === "phishing_db")) return "피싱 신고 목록에 등록된 주소예요. 점수와 관계없이 위험으로 판정했어요.";
+  if (reasons.some((r) => r.id === "ai_context_mismatch")) return "안내문과 실제 페이지의 목적이 달라요. 점수와 관계없이 위험으로 판정했어요.";
   if (kind === "피싱 + 악성코드" || kind === "악성코드") return "악성 소프트웨어를 퍼뜨리는 사이트로 등록돼 있어요.";
   if (kind === "앱 설치") return "앱 설치 파일을 내려받는 링크예요.";
   if (failures.some((f) => f.startsWith("페이지에 접속하지 못해"))) {

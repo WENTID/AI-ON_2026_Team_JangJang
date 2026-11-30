@@ -1,17 +1,84 @@
 // QR 피싱 분석기 화면 동작
 const $ = (id) => document.getElementById(id);
 const views = ["input-view", "loading-view", "result-view"];
-const show = (id) => views.forEach((v) => ($(v).hidden = v !== id));
+const show = (id) => {
+  views.forEach((v) => ($(v).hidden = v !== id));
+  // 결과 화면에는 아래에 붙는 '다른 QR 검사하기' 버튼이 있으므로, 도움말 버튼이 가리지 않게 위로 올린다.
+  document.body.classList.toggle("on-result", id === "result-view");
+};
+
+// ---------- 사용 방법 (오른쪽 아래 물음표 버튼 → 열고 닫는 안내 창) ----------
+// 스크롤이 남아 있으면 창 아래쪽이 흐려져 '더 있어요'를 알려 준다. 맨 아래에 닿았거나 스크롤이 필요 없으면 흐림을 뺀다.
+function updateHelpFade() {
+  const b = $("help-body");
+  $("help-panel").classList.toggle("at-end", b.scrollHeight - b.scrollTop - b.clientHeight < 4);
+}
+// 탭: guide(사용 방법) / how(검사 방식) / tips(예방 수칙) / faq(질문)
+function setTab(name) {
+  document.querySelectorAll(".help-tab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.tab === name)));
+  document.querySelectorAll(".help-pane").forEach((p) => (p.hidden = p.id !== `pane-${name}`));
+  $("help-body").scrollTop = 0;
+  updateHelpFade();
+}
+function setHelp(open, tab) {
+  $("help-panel").hidden = !open;
+  $("help-fab").setAttribute("aria-expanded", String(open));
+  $("help-fab").setAttribute("aria-label", open ? "도움말 닫기" : "도움말 열기");
+  if (open) { if (tab) setTab(tab); else updateHelpFade(); }
+}
+document.querySelectorAll(".help-tab").forEach((t) => t.addEventListener("click", () => setTab(t.dataset.tab)));
+// 화면 곳곳의 '자세히' 같은 링크: 누르면 도움말 창이 해당 탭으로 열린다 (data-help-tab="faq" 등)
+document.querySelectorAll("[data-help-tab]").forEach((b) => b.addEventListener("click", () => setHelp(true, b.dataset.helpTab)));
+$("help-body").addEventListener("scroll", updateHelpFade);
+window.addEventListener("resize", updateHelpFade);
+$("help-fab").addEventListener("click", () => setHelp($("help-panel").hidden));
+$("help-close").addEventListener("click", () => setHelp(false));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") setHelp(false); });
 const setMsg = (text) => ($("input-msg").textContent = text || "");
 
 const ICONS = {
   safe: '<svg viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.6 3 8.4 7 9.5 4-1.1 7-4.9 7-9.5V6l-7-3Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="m8.5 12 2.5 2.5 4.5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   caution: '<svg viewBox="0 0 24 24"><path d="M12 4 2.8 19.5h18.4L12 4Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v4.5M12 17.2v.1" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
   danger: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="m9 9 6 6m0-6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
+  // 확인 못 함: 동그라미 안 물음표 (접속 실패로 판정할 근거가 부족할 때)
+  unknown: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9.5 9.5a2.6 2.6 0 1 1 3.8 2.3c-.8.5-1.3 1-1.3 2M12 17v.1" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
 };
 
 function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+// ---------- 로딩 문구: 기다리는 동안 단계 문구가 바뀐다 ----------
+// 서버가 한 번에 처리하므로 실제 진행률은 아니다. 기다리는 동안 무엇을 하는 중인지 알려 주는 안내 문구다.
+const LOADING_STEPS = ["링크를 따라가고 있어요…", "피싱 신고 목록을 확인하고 있어요…", "페이지를 읽고 AI가 살펴보고 있어요…", "거의 다 됐어요…"];
+function startLoadingText() {
+  const el = $("loading-text");
+  let i = 0;
+  el.textContent = LOADING_STEPS[0];
+  const timer = setInterval(() => {
+    i = Math.min(i + 1, LOADING_STEPS.length - 1);
+    el.textContent = LOADING_STEPS[i];
+  }, 2500);
+  return () => clearInterval(timer);
+}
+
+// ---------- 숫자가 0에서 올라가는 효과 (움직임을 줄이는 설정이면 바로 표시) ----------
+function countUp(el, to, ms = 800) {
+  cancelAnimationFrame(el._raf);
+  clearTimeout(el._done);
+  const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduce || !to) { el.textContent = to; return; }
+  el.textContent = 0;
+  const delay = 450;  // 막대가 차오르기 시작하는 시점에 맞춘다
+  const t0 = performance.now() + delay;
+  const step = (t) => {
+    const p = Math.max(0, Math.min((t - t0) / ms, 1));
+    el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3)));
+    if (p < 1) el._raf = requestAnimationFrame(step);
+  };
+  el._raf = requestAnimationFrame(step);
+  // 안전장치: 화면 갱신이 느리거나 멈춰도(백그라운드 탭 등) 끝나는 시점에는 반드시 정확한 값을 보여 준다.
+  el._done = setTimeout(() => { cancelAnimationFrame(el._raf); el.textContent = to; }, delay + ms + 100);
 }
 
 // ---------- 분석 요청 ----------
@@ -20,6 +87,7 @@ async function analyze(url, imageId = null) {
   setMsg("");
   show("loading-view");
   window.scrollTo({ top: 0 });
+  const stopLoadingText = startLoadingText();
   try {
     const res = await fetch("/api/analyze", {
       method: "POST",
@@ -33,6 +101,8 @@ async function analyze(url, imageId = null) {
   } catch (e) {
     show("input-view");
     setMsg(e.message);
+  } finally {
+    stopLoadingText();
   }
 }
 
@@ -110,6 +180,7 @@ function setCameraUI(on) {
   $("camera-idle").hidden = on;
   $("camera-hint").hidden = !on;
   $("video").hidden = !on;
+  $("scan-line").hidden = !on;  // 카메라가 켜져 있을 때만 스캔 선을 보여 준다
 }
 
 // auto: 첫 화면에서 자동으로 켜는 경우. 실패하면 조용히 '카메라 켜기' 버튼만 보여 준다.
@@ -186,7 +257,8 @@ function sourceTag(source) {
 }
 
 // ---------- 점검 결과 트리: 대분류(예방 수칙) > 중분류 > 검사 항목 ----------
-const STATUS_LABEL = { danger: "위험", caution: "경고", safe: "안전", unknown: "확인 불가", na: "해당 없음", blank: "-", phase2: "2단계", info: "참고" };
+// 점검 목록 상태 표시: '안전'은 안전을 보장하지 않는다는 원칙에 맞춰 '이상 없음'으로 말한다
+const STATUS_LABEL = { danger: "위험", caution: "주의", safe: "이상 없음", unknown: "확인 못 함", na: "해당 없음", blank: "-", phase2: "준비 중", info: "참고" };
 const CAT_ICONS = {
   globe: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.8 2.5 15.2 0 18M12 3c-2.5 2.8-2.5 15.2 0 18"/></svg>',
   form: '<svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
@@ -198,6 +270,9 @@ const CAT_ICONS = {
 let lastResult = null;
 const openCats = new Set();
 let openCheck = null;
+const detailMode = true;  // 항상 전체 점검 항목을 분류별로 보여 준다 (예전의 '자세히 보기' 체크는 없앴다)
+let aiNote = "";         // 'AI 분석' 분류 맨 위에 보여 줄 대표 근거 문장(판정 카드에서 옮겨 온 것)
+const isProblem = (s) => s === "danger" || s === "caution" || s === "unknown";  // 확인 불가도 '확인이 필요한 항목'
 const isIssue = (s) => s === "danger" || s === "caution";
 const badge = (s) => `<span class="badge ${s}">${STATUS_LABEL[s]}</span>`;
 
@@ -216,25 +291,34 @@ function checkDetail(c) {
 
 function renderReport() {
   const d = lastResult;
-  const only = $("only-issues").checked;
+  const compact = !detailMode;
   const cnt = { danger: 0, caution: 0, safe: 0, unknown: 0, na: 0, blank: 0, phase2: 0 };
   d.report.filter((c) => c.kind !== "safe").forEach((c) => c.sections.forEach((s) => s.checks.forEach((k) => cnt[k.status]++)));
   const total = Object.values(cnt).reduce((a, b) => a + b, 0);
-  $("report-sum").textContent = `점검 항목 ${total}개 · 위험 ${cnt.danger} · 경고 ${cnt.caution} · 안전 ${cnt.safe}`
-    + (cnt.unknown ? ` · 확인 불가 ${cnt.unknown}` : "");
+  const problems = cnt.danger + cnt.caution + cnt.unknown;
+  $("report-sum").textContent = compact
+    ? (problems ? `점검 ${total}개 중 확인이 필요한 항목 ${problems}개` : `점검 ${total}개 중 문제로 확인된 항목은 없어요`)
+    : `점검 항목 ${total}개 · 위험 ${cnt.danger} · 주의 ${cnt.caution} · 이상 없음 ${cnt.safe}`
+      + (cnt.unknown ? ` · 확인 못 함 ${cnt.unknown}` : "");
 
   let html = "";
   d.report.forEach((c) => {
-    if (only && !c.issues) return;
-    const open = openCats.has(c.id);
-    html += `<div class="cat"><button class="cat-head" data-cat="${c.id}" aria-expanded="${open}">
-      <span class="cat-icon">${CAT_ICONS[c.icon] || ""}</span>
+    // 처음(compact): 확인이 필요한 항목이 있는 분류만, 접지 않고 그 항목만 바로 보여 준다.
+    if (compact && !c.sections.some((s) => s.checks.some((k) => isProblem(k.status)))) return;
+    const open = compact || openCats.has(c.id);
+    // 처음 보기에서는 실제로 보이는 항목 수(확인 불가 포함)를, 자세히 보기에서는 위험·경고 수를 센다.
+    const shown = compact ? c.sections.reduce((n, s) => n + s.checks.filter((k) => isProblem(k.status)).length, 0) : c.issues;
+    const headInner = `<span class="cat-icon">${CAT_ICONS[c.icon] || ""}</span>
       <span class="cat-name">${esc(c.short)}</span>
-      ${c.issues ? `<span class="cat-count">${c.issues}건</span>` : ""}
-      ${badge(c.status)}<span class="chev">${open ? "▴" : "▾"}</span></button>`;
+      ${shown ? `<span class="cat-count">${shown}건</span>` : ""}
+      ${badge(c.status)}`;
+    html += compact
+      ? `<div class="cat"><div class="cat-head static">${headInner}</div>`
+      : `<div class="cat"><button class="cat-head" data-cat="${c.id}" aria-expanded="${open}">${headInner}<span class="chev">${open ? "▴" : "▾"}</span></button>`;
     if (open) {
+      if (c.id === "ai_analysis" && aiNote) html += `<p class="cat-note"><span class="pill">AI</span> ${esc(aiNote)}</p>`;
       c.sections.forEach((s) => {
-        const checks = s.checks.filter((k) => !only || isIssue(k.status));
+        const checks = s.checks.filter((k) => !compact || isProblem(k.status));
         if (!checks.length) return;
         if (s.name) html += `<p class="sec-name">${esc(s.name)}</p>`;
         checks.forEach((k) => {
@@ -248,7 +332,7 @@ function renderReport() {
     }
     html += `</div>`;
   });
-  $("report").innerHTML = html || `<p class="muted small">문제 항목이 없습니다.</p>`;
+  $("report").innerHTML = html || `<p class="muted small">확인이 필요한 항목은 없어요.</p>`;
   $("report").querySelectorAll("[data-cat]").forEach((b) => b.addEventListener("click", () => {
     const id = b.dataset.cat;
     openCats.has(id) ? openCats.delete(id) : openCats.add(id);
@@ -259,7 +343,6 @@ function renderReport() {
     renderReport();
   }));
 }
-$("only-issues").addEventListener("change", renderReport);
 
 // ---------- QR 목적 비교 (안내문 사진 vs 실제 페이지) ----------
 function renderContext(d) {
@@ -323,32 +406,99 @@ function renderCross(x) {
   $("cross-body").innerHTML = html;
 }
 
+// ---------- 화면 문구: 해요체로 바꿔 보여 주기 (서버 문구·테스트는 그대로 두고 화면에서만 바꾼다) ----------
+// 맨 위 제목은 한 단어 키워드(안전·경고·위험)로 보여 준다.
+// 이 도구는 안전을 보장할 수 없으므로, '안전'일 때는 바로 아래 줄에 '의심 신호를 찾지 못했다'는 뜻임을 밝힌다.
+// 점수가 경고 기준에 가까운 단계(check)는 '안전' 대신 '확인 권장'으로 말한다.
+const SAFE_TITLE = { none: "안전", minor: "안전", check: "확인 권장" };
+const VERDICT_TITLE = { danger: "위험", caution: "경고" };
+
+// 제목 바로 아래 한 줄: ① 예외 상황(점수와 관계없이 판정을 바꾼 사유, 검사를 못 한 경우)이 있으면 그것을,
+// ② 없으면 문제를 짧게 요약한 문장을 보여 준다.
+const SAFE_SUMMARY = { none: "의심 신호를 찾지 못했어요.", minor: "참고할 점이 조금 있어요.", check: "의심되는 점이 있어 확인이 필요해요." };
+function summaryLine(d) {
+  const kind = d.headline && d.headline.kind;
+  const reasons = d.risk_reasons || [];
+  const failures = d.failures || [];
+  // ① 예외 상황
+  if (reasons.some((r) => r.tier === "confirmed")) return "피싱 신고 목록에 등록된 주소예요. 점수와 관계없이 위험으로 판정했어요.";
+  if (kind === "피싱 + 악성코드" || kind === "악성코드") return "악성 소프트웨어를 퍼뜨리는 사이트로 등록돼 있어요.";
+  if (kind === "앱 설치") return "앱 설치 파일을 내려받는 링크예요.";
+  if (failures.some((f) => f.startsWith("페이지에 접속하지 못해"))) {
+    return d.verdict === "safe" ? "페이지에 접속하지 못해 주소만 검사했어요. 안전한지 판단할 수 없어요."
+      : "페이지에 접속하지 못해 주소만 검사했어요.";
+  }
+  if (d.verdict === "safe" && failures.length) return `검사 ${failures.length}가지를 하지 못했어요. 결과가 정확하지 않을 수 있어요.`;
+  // ② 문제 요약
+  if (d.verdict === "safe") return SAFE_SUMMARY[d.safe_level] || "";
+  return AI_NOTE[d.one_liner] || friendlyLine(d.one_liner);
+}
+
+// 서버 문장 → 짧은 문장 (판정 아래 요약 줄에 쓴다). 모르는 문장이면 해요체로만 바꿔 쓴다.
+const AI_NOTE = {
+  "AI 분석에서 의심스러운 점이 발견되었습니다.": "AI 분석에서 의심스러운 점을 찾았어요.",
+  "유명 서비스를 내세우지만 운영 주체의 사이트가 아닙니다.": "유명 서비스를 내세우지만 공식 사이트가 아니에요.",
+  "QR 안내문의 목적과 실제 페이지의 목적이 다릅니다.": "안내문과 실제 페이지의 목적이 달라요.",
+  "QR 안내문과 실제 페이지의 내용이 서로 어긋납니다.": "안내문과 페이지 내용이 서로 달라요.",
+  "QR코드가 원래 인쇄된 것이 아니라 덧붙인 스티커로 보입니다.": "덧붙인 스티커 QR로 보여요.",
+};
+
+// 페이지에 접속하지 못했는데 위험 신호도 없는 경우: 본 것이 주소뿐이라 '안전'이라고 할 수 없다 → '확인 못 함'
+const fetchFailed = (d) => (d.failures || []).some((f) => f.startsWith("페이지에 접속하지 못해"));
+const isUnknown = (d) => d.verdict === "safe" && fetchFailed(d);
+function friendlyTitle(d) {
+  if (isUnknown(d)) return "확인 못 함";
+  if (d.verdict === "safe") return SAFE_TITLE[d.safe_level] || d.summary;
+  return VERDICT_TITLE[d.verdict] || d.summary;  // 모르는 판정이면 서버 원문을 그대로 쓴다
+}
+
+// 문장 단위로 정확히 아는 것은 통째로 바꾸고, 나머지는 문장 끝(~습니다)만 해요체로 바꾼다.
+const LINE_EXACT = [
+  ["피싱 정황이 발견되지 않았습니다.", "피싱으로 의심되는 정황을 찾지 못했어요."],
+  ["피싱 근거는 없고, 참고할 점만 일부 있습니다.", "피싱 근거는 없고, 참고할 점만 조금 있어요."],
+  ["피싱 근거는 부족하지만 의심되는 점이 있습니다.", "피싱 근거는 부족하지만 의심되는 점이 있어요."],
+  ["다만 피싱과 별개로 확인이 필요한 점이", "다만 따로 확인이 필요한 점이"],
+];
+const LINE_ENDINGS = [
+  ["주소입니다", "주소예요"], ["아닙니다", "아니에요"], ["다릅니다", "달라요"], ["어긋납니다", "어긋나요"],
+  ["보입니다", "보여요"], ["연결됩니다", "연결돼요"], ["입력받습니다", "입력받아요"], ["발견되었습니다", "발견됐어요"],
+  ["았습니다", "았어요"], ["었습니다", "었어요"], ["있습니다", "있어요"], ["없습니다", "없어요"], ["높습니다", "높아요"],
+  ["입니다", "이에요"], ["습니다", "어요"],
+];
+function friendlyLine(text) {
+  let s = String(text || "");
+  LINE_EXACT.forEach(([a, b]) => { s = s.split(a).join(b); });
+  LINE_ENDINGS.forEach(([a, b]) => { s = s.split(a).join(b); });
+  return s;
+}
+
 function renderResult(d) {
   // 첫 화면: 판정(색상) + 위험도(100점 만점) + 대표 예방 수칙 한 줄 + 행동 안내
-  $("verdict").className = `verdict ${d.verdict}${d.safe_level ? " lvl-" + d.safe_level : ""}`;
-  $("verdict-icon").innerHTML = ICONS[d.verdict];
-  $("verdict-label").textContent = d.summary;  // 단어 요약: 피싱 위험 / 악성코드 위험 / 정황 없음 등
+  const unknown = isUnknown(d);
+  $("verdict").className = unknown ? "verdict unknown" : `verdict ${d.verdict}${d.safe_level ? " lvl-" + d.safe_level : ""}`;
+  // pathLength="1": 아이콘 선이 그려지는 효과(CSS)가 모양에 상관없이 같은 길이로 동작하게 한다
+  $("verdict-icon").innerHTML = ICONS[unknown ? "unknown" : d.verdict].split("<path ").join('<path pathLength="1" ').split("<circle ").join('<circle pathLength="1" ');
+  $("verdict-label").textContent = friendlyTitle(d);  // 한 단어 키워드 (서버 원문은 d.summary)
+  // 판정 아래에는 예외 상황이나 문제 요약 한 줄을 둔다. 같은 문장이 두 번 나오지 않게 'AI 분석' 분류 안의 안내(aiNote)는 비운다.
+  aiNote = "";
+  const line = summaryLine(d);
+  $("one-liner").textContent = line;
+  $("one-liner").hidden = !line;
+  // 위험도(100점 만점) + 막대 + 경고·위험 눈금
   const rd = d.risk_display;
-  $("risk-value").textContent = rd.value;
-  $("risk-fill").style.width = `${rd.value}%`;
+  countUp($("risk-value"), rd.value);
+  $("risk-fill").style.setProperty("--w", `${rd.value}%`);  // 너비는 CSS 애니메이션이 0에서 채운다
   $("mark-caution").style.left = `${rd.caution}%`;
   $("mark-danger").style.left = `${rd.danger}%`;
   $("risk-scale").innerHTML = `<span style="width:${rd.caution}%">낮음</span><span style="width:${rd.danger - rd.caution}%">경고 ${rd.caution}</span><span>위험 ${rd.danger}</span>`;
-  $("one-liner").textContent = d.card_line;  // 한 줄 설명: 근거 + 할 일
-  // 하려 했지만 실패한 검사가 있으면 사유를 문장으로 보여 준다. (안전 판정이 실제보다 안전해 보이지 않게)
-  const fails = d.failures || [];
-  $("fail-note").hidden = !fails.length;
-  $("fail-note").innerHTML = fails.length ? `<p class="fail-title">일부 검사를 하지 못했어요${
-      d.verdict === "safe" ? " · 결과가 실제보다 안전하게 보일 수 있어요" : ""}</p>
-    <ul>${fails.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>` : "";
+  // (판정 카드의 '일부 검사를 하지 못했어요' 안내는 뺐다. 검사하지 못한 항목은 점검 결과에 '확인 불가'로 남는다)
   $("more").open = false;
 
-  // 점검 결과 트리: 문제가 있는 대분류만 처음부터 펼쳐 둔다.
+  // 점검 결과 트리: 접어 두지 않고 처음부터 모든 분류를 펼쳐서 보여 준다. (분류 제목을 누르면 접을 수 있다)
   lastResult = d;
   openCats.clear();
   openCheck = null;
-  $("only-issues").checked = false;
-  d.report.filter((c) => c.issues).forEach((c) => openCats.add(c.id));
+  d.report.forEach((c) => openCats.add(c.id));
   renderReport();
 
   $("r-input").textContent = d.input_url;

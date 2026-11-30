@@ -5,7 +5,7 @@
  * - 외부 도메인(jsQR CDN, 구글 폰트)은 가로채지 않는다.
  * 화면 파일 목록을 바꾸면 VERSION 을 올린다. 활성화될 때 옛 버전 캐시는 지워진다.
  */
-const VERSION = "v6";
+const VERSION = "v9";
 const CACHE = `qr-shell-${VERSION}`;
 const SHELL = [
   "/",
@@ -49,7 +49,9 @@ self.addEventListener("fetch", (event) => {
   if (!SHELL.includes(url.pathname)) return;
 
   event.respondWith(
-    fetch(req)
+    // cache: "no-cache" = 브라우저가 가진 옛 사본을 그냥 쓰지 않고 항상 서버에 최신 여부를 확인한다.
+    // (이게 없으면 옛 index.html 과 새 app.js 가 섞여 "Cannot set properties of null" 오류가 날 수 있다)
+    fetch(req, { cache: "no-cache" })
       .then((res) => {
         if (res.ok) {
           const copy = res.clone();

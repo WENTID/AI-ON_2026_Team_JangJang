@@ -420,6 +420,8 @@ function summaryLine(d) {
   const kind = d.headline && d.headline.kind;
   const reasons = d.risk_reasons || [];
   const failures = d.failures || [];
+  // 킬 스위치는 판정 카드의 빨간 안내 상자(renderKill)가 사유를 말하므로, 이 줄에는 할 일만 적는다.
+  if ((d.kill_switches || []).length) return friendlyLine(d.action);
   // ① 예외 상황
   // 킬 스위치(tier=confirmed)는 두 가지: 피싱 신고 목록 등재, 안내문과 페이지 목적 강한 불일치(12/1)
   if (reasons.some((r) => r.id === "phishing_db")) return "피싱 신고 목록에 등록된 주소예요. 점수와 관계없이 위험으로 판정했어요.";
@@ -474,6 +476,17 @@ function friendlyLine(text) {
   return s;
 }
 
+// 킬 스위치 안내 상자: 점수와 관계없이 '위험'으로 판정한 사유를 판정 카드 안에 크게 띄운다. (위험도 점수는 그대로 표시)
+function renderKill(d) {
+  const ks = d.kill_switches || [];
+  const box = $("kill-box");
+  box.hidden = !ks.length;
+  if (!ks.length) return (box.innerHTML = "");
+  box.innerHTML = `<p class="kill-title">${ICONS.danger}<span>즉시 위험 판정</span></p>
+    ${ks.map((k) => `<div class="kill-item"><strong>${esc(k.title)}</strong><p>${esc(k.message)}</p></div>`).join("")}
+    <p class="kill-foot">위험도 점수(${d.risk_display.value}점)와 관계없이 위험으로 판정했어요.</p>`;
+}
+
 function renderResult(d) {
   // 첫 화면: 판정(색상) + 위험도(100점 만점) + 대표 예방 수칙 한 줄 + 행동 안내
   const unknown = isUnknown(d);
@@ -486,6 +499,7 @@ function renderResult(d) {
   const line = summaryLine(d);
   $("one-liner").textContent = line;
   $("one-liner").hidden = !line;
+  renderKill(d);
   // 위험도(100점 만점) + 막대 + 경고·위험 눈금
   const rd = d.risk_display;
   countUp($("risk-value"), rd.value);

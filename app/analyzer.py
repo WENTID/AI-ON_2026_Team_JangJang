@@ -138,6 +138,25 @@ def failure_messages(failed: set, unavailable: dict, trace: dict, fetched: bool)
     return out
 
 
+# 킬 스위치: 점수와 관계없이 '위험'으로 판정하는 사유. 위험도 점수는 그대로 두고, 결과 화면이 이 안내를 따로 크게 띄운다.
+# (id → 제목, 안내 문구) phishing_db·ai_context_mismatch 는 점수 신호(tier=confirmed), malware_db 는 주의사항(escalate).
+KILL_SWITCH_TEXT = {
+    "phishing_db": ("피싱 신고 목록에 등록된 주소",
+                    "피싱 사이트로 신고되어 목록에 올라 있는 주소예요. 접속하지 마세요."),
+    "malware_db": ("악성 소프트웨어 배포 사이트",
+                   "악성·원치 않는 소프트웨어를 퍼뜨리는 사이트로 등록돼 있어요. 접속하거나 파일을 받지 마세요."),
+    "ai_context_mismatch": ("QR 안내문과 다른 페이지",
+                            "QR 안내문이 말하는 목적과 실제로 열리는 페이지의 목적이 달라요. "
+                            "누군가 QR을 바꿔 붙였을 수 있으니 정보를 입력하지 말고, 안내문의 기관에 직접 확인하세요."),
+}
+
+
+def kill_switches(risk_reasons: list[dict], notices: list[dict]) -> list[dict]:
+    hit = [r["id"] for r in risk_reasons if r["tier"] == "confirmed"] + [n["id"] for n in notices if n.get("escalate")]
+    return [{"id": i, "title": KILL_SWITCH_TEXT[i][0], "message": KILL_SWITCH_TEXT[i][1]}
+            for i in dict.fromkeys(hit) if i in KILL_SWITCH_TEXT]
+
+
 AGREEMENT_LABEL = {
     "both": "규칙과 AI가 모두 위험 신호를 확인했습니다. (신뢰도 높음)",
     "rule_only": "AI 의견 불일치: 규칙은 위험 신호를 찾았지만 AI는 찾지 못했습니다. (규칙 점수는 그대로 반영)",
@@ -415,6 +434,8 @@ def analyze(snap: dict, *, use_ai: bool = True, use_db: bool = True, use_whiteli
         # 하려 했지만 실패한 검사의 사유를 사람이 읽는 문장으로 (결과 카드에 표시). 없으면 빈 목록
         "failures": failures,
         "score": final["score"],
+        # 킬 스위치가 걸렸으면 점수와 관계없이 '위험'. 점수는 그대로 보여 주고, 화면이 이 사유를 따로 크게 안내한다.
+        "kill_switches": kill_switches(risk_reasons, notices),
         # 화면 표시용 위험도. 점수는 scoring.json 의 max_score(100점)에서 이미 잘려 있다.
         "risk_display": {"value": min(final["score"], 100), "max": 100,
                          "caution": th["caution"], "danger": th["danger"]},

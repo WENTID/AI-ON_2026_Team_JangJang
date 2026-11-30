@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <!-- ?v=숫자: 화면 파일을 고치면 이 숫자를 올린다. 브라우저가 옛 사본을 쓰지 않고 새 파일을 받게 하는 장치 -->
-  <link rel="stylesheet" href="/static/style.css?v=31">
+  <link rel="stylesheet" href="/static/style.css?v=32">
   <!-- jsQR: 카메라 영상에서 QR을 실시간으로 읽는 라이브러리 -->
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 </head>
@@ -111,6 +111,8 @@
         <p class="verdict-label" id="verdict-label"></p>
       </div>
       <p class="one-liner" id="one-liner"></p>
+      <!-- 킬 스위치 안내: 점수와 관계없이 '위험'으로 판정한 사유. 위험도 점수는 그대로 두고 이 상자로 따로 알린다 -->
+      <div class="kill" id="kill-box" role="alert" hidden></div>
       <!-- 위험도: 100점 만점 표시 (100점 넘으면 100). 눈금은 경고·위험 기준점 -->
       <div class="risk" id="risk">
         <div class="risk-num"><span class="small">위험도</span> <b id="risk-value"></b><span class="small"> / 100</span></div>
@@ -260,7 +262,7 @@
   </div>
 </section>
 
-<script src="/static/app.js?v=31"></script>
+<script src="/static/app.js?v=32"></script>
 <!-- PWA: 서비스워커 등록. 지원하지 않거나 실패해도 앱은 평소처럼 동작한다 -->
 <script>
   if ("serviceWorker" in navigator) {

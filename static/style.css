@@ -106,6 +106,16 @@ main { max-width: 480px; margin: 0 auto; padding: 8px 20px 40px; }
 .verdict-label { font-size: clamp(2rem, 9vw, 2.5rem); font-weight: 800; line-height: 1.2; color: var(--c); word-break: keep-all; }  /* 안전·경고·위험: 짧은 단어를 크게, 판정 색으로 */
 .one-liner { margin-top: 14px !important; font-size: 1.05rem; font-weight: 500; color: var(--navy-2); word-break: keep-all; }
 
+/* 킬 스위치 안내: 점수와 관계없이 '위험'으로 판정한 사유. 판정 카드 안에서 가장 눈에 띄게(빨간 테두리·옅은 빨강 바탕) */
+.kill { margin-top: 16px; padding: 14px 16px; border: 2px solid var(--danger); border-radius: 14px; background: var(--danger-bg); text-align: left; word-break: keep-all; }
+.kill-title { display: flex; align-items: center; gap: 6px; color: var(--danger); font-weight: 800; font-size: 1.02rem; }
+.kill-title svg { width: 20px; height: 20px; flex: none; }
+.kill-item { margin-top: 10px; }
+.kill-item strong { display: block; color: var(--navy-2); font-size: 1rem; }
+.kill-item p { margin-top: 2px !important; font-size: .93rem; color: var(--navy-2); }
+.kill-foot { margin-top: 10px !important; font-size: .82rem; color: var(--danger); font-weight: 600; }
+#result-view:not([hidden]) .kill { animation: rise .45s .4s ease backwards; }
+
 /* 위험도 (100점 만점 표시): 판정 카드 안의 작은 보조 줄 */
 .risk { margin-top: 18px; }
 .risk-num { text-align: center; color: var(--c); white-space: nowrap; font-size: .95rem; line-height: 1.2; }
@@ -265,7 +275,7 @@ body.on-result .help-panel { bottom: 164px; height: min(calc(100svh - 236px), 66
 
 /* 움직임을 줄이는 설정(접근성)을 켠 사람에게는 움직임을 모두 끈다 */
 @media (prefers-reduced-motion: reduce) {
-  .idle-art, .scan-line, #result-view .verdict-icon, #result-view .verdict-label, #result-view .one-liner, #result-view .risk,
+  .idle-art, .scan-line, #result-view .verdict-icon, #result-view .verdict-label, #result-view .one-liner, #result-view .kill, #result-view .risk,
   #result-view #report-box, #result-view #more, #result-view .bottom-bar, .risk-bar i, .verdict-icon svg path, .verdict-icon svg circle { animation: none !important; }
   .verdict-icon svg path, .verdict-icon svg circle { stroke-dashoffset: 0; }
 }

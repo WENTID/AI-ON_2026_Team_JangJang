@@ -132,6 +132,9 @@ def test_demo_case_url_safe_but_context_catches(fake_ai):
     with_ctx = analyze(snap, use_ai=False, context_image_id="img1")
     assert with_ctx["verdict"] == "danger" and with_ctx["top_rule"]["id"] == "ai_analysis"
     assert "목적이 다릅니다" in with_ctx["one_liner"]
+    # 킬 스위치: 점수는 그대로(낮게) 두고, 사유를 따로 안내한다
+    assert [k["id"] for k in with_ctx["kill_switches"]] == ["ai_context_mismatch"] and with_ctx["score"] < 30
+    assert plain["kill_switches"] == []
     checks = {k["id"]: k for c in with_ctx["report"] for s in c["sections"] for k in s["checks"]}
     assert checks["context"]["status"] == "danger" and checks["qr_sticker"]["status"] == "safe"
 

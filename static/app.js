@@ -270,7 +270,7 @@ const CAT_ICONS = {
 let lastResult = null;
 const openCats = new Set();
 let openCheck = null;
-const detailMode = true;  // 항상 전체 점검 항목을 분류별로 보여 준다 (예전의 '자세히 보기' 체크는 없앴다)
+let detailMode = false;  // false: 탐지된 항목만(처음) / true: 전체 점검 항목을 분류별로 ('전체 항목 보기' 체크)
 let aiNote = "";         // 'AI 분석' 분류 맨 위에 보여 줄 대표 근거 문장(판정 카드에서 옮겨 온 것)
 const isProblem = (s) => s === "danger" || s === "caution" || s === "unknown";  // 확인 불가도 '확인이 필요한 항목'
 const isIssue = (s) => s === "danger" || s === "caution";
@@ -343,6 +343,11 @@ function renderReport() {
     renderReport();
   }));
 }
+
+$("report-detail").addEventListener("change", (e) => {
+  detailMode = e.target.checked;
+  renderReport();
+});
 
 // ---------- QR 목적 비교 (안내문 사진 vs 실제 페이지) ----------
 function renderContext(d) {
@@ -510,10 +515,12 @@ function renderResult(d) {
   // (판정 카드의 '일부 검사를 하지 못했어요' 안내는 뺐다. 검사하지 못한 항목은 점검 결과에 '확인 불가'로 남는다)
   $("more").open = false;
 
-  // 점검 결과 트리: 접어 두지 않고 처음부터 모든 분류를 펼쳐서 보여 준다. (분류 제목을 누르면 접을 수 있다)
+  // 점검 결과 트리: 처음엔 탐지된 항목만 보여 주고, '전체 항목 보기'를 체크하면 모든 검사 항목을 분류별로 펼친다.
   lastResult = d;
   openCats.clear();
   openCheck = null;
+  detailMode = false;
+  $("report-detail").checked = false;
   d.report.forEach((c) => openCats.add(c.id));
   renderReport();
 

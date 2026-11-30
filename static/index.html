@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <!-- ?v=숫자: 화면 파일을 고치면 이 숫자를 올린다. 브라우저가 옛 사본을 쓰지 않고 새 파일을 받게 하는 장치 -->
-  <link rel="stylesheet" href="/static/style.css?v=32">
+  <link rel="stylesheet" href="/static/style.css?v=33">
   <!-- jsQR: 카메라 영상에서 QR을 실시간으로 읽는 라이브러리 -->
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 </head>
@@ -122,10 +122,11 @@
     </div>
 
     <!-- 점검 결과: 대분류(예방 수칙) > 중분류 > 검사 항목 트리. 항목을 누르면 탐지 근거가 펼쳐진다 -->
-    <!-- 접거나 '전체 보기'를 누를 필요 없이, 처음부터 전체 점검 결과를 보여 준다 (app.js renderResult) -->
+    <!-- 처음엔 탐지된 항목만 보여 주고, '전체 항목 보기'를 체크하면 모든 검사 항목을 분류별로 펼친다 (app.js renderResult) -->
     <div class="report-box" id="report-box">
       <div class="report-head">
         <h2>점검 결과</h2>
+        <label class="only"><input type="checkbox" id="report-detail"> 전체 항목 보기</label>
       </div>
       <p class="muted small" id="report-sum"></p>
       <div id="report"></div>
@@ -262,7 +263,7 @@
   </div>
 </section>
 
-<script src="/static/app.js?v=32"></script>
+<script src="/static/app.js?v=33"></script>
 <!-- PWA: 서비스워커 등록. 지원하지 않거나 실패해도 앱은 평소처럼 동작한다 -->
 <script>
   if ("serviceWorker" in navigator) {

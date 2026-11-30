@@ -6,6 +6,8 @@
   --safe: #16a34a; --caution: #f59e0b; --danger: #e5484d;
   --safe-bg: #e8f7ee; --caution-bg: #fff6e0; --danger-bg: #fdecec;
   --primary-bg: #e6ecfa; --soft: #f8fafc;
+  /* 결과 화면의 칸(분류 제목·상세 상자): 흰 카드 여백과 확실히 구분되게 바탕을 한 단계 어둡게 하고 테두리를 둔다 */
+  --box: #dbe3ee; --box-soft: #e9eef5; --box-line: #b9c5d6;
   --radius: 20px;
 }
 * { box-sizing: border-box; }
@@ -90,7 +92,7 @@ main { max-width: 480px; margin: 0 auto; padding: 8px 20px 40px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* ---------- 결과 ---------- */
-.verdict { border-radius: var(--radius); padding: 32px 22px 24px; margin-bottom: 14px; text-align: center; }
+.verdict { border-radius: var(--radius); padding: 32px 22px 24px; margin-bottom: 14px; text-align: center; border: 1px solid var(--box-line); }
 /* 카드 전체를 칠하지 않고, 흰 바탕 위에 색 아이콘으로 상태를 알린다 (--c: 진한 색, --cbg: 옅은 색) */
 .verdict.safe { --c: var(--safe); --cbg: var(--safe-bg); }
 .verdict.safe.lvl-check { --c: var(--caution); --cbg: var(--caution-bg); }  /* 확인 권장: 경고색 */
@@ -120,14 +122,14 @@ main { max-width: 480px; margin: 0 auto; padding: 8px 20px 40px; }
 .risk { margin-top: 18px; }
 .risk-num { text-align: center; color: var(--c); white-space: nowrap; font-size: .95rem; line-height: 1.2; }
 .risk-num b { font-size: 2.8rem; font-weight: 800; letter-spacing: -0.03em; margin: 0 2px; vertical-align: -0.08em; }
-.risk-bar { position: relative; height: 6px; border-radius: 3px; background: var(--bg); margin-top: 8px; }
+.risk-bar { position: relative; height: 6px; border-radius: 3px; background: var(--box); margin-top: 8px; }
 .risk-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: var(--w, 0%); border-radius: 3px; background: var(--c); animation: grow .9s .5s ease backwards; }
 .risk-bar s { position: absolute; top: -3px; width: 2px; height: 12px; background: var(--text); opacity: .3; }
 .risk-scale { display: flex; font-size: .7rem; color: var(--muted); margin-top: 3px; text-align: left; }
 .risk-scale span { flex: none; }
 
 .more, .report-box { margin-bottom: 12px; }
-.more > summary { list-style: none; text-align: center; padding: 14px; border-radius: 14px; background: var(--bg); color: var(--text); font-weight: 700; margin: 0 0 12px; }
+.more > summary { list-style: none; text-align: center; padding: 14px; border-radius: 14px; background: var(--box); border: 1px solid var(--box-line); color: var(--text); font-weight: 700; margin: 0 0 12px; }
 .more > summary::after { content: " ▾"; }
 .more[open] > summary::after { content: " ▴"; }
 /* 위험도 (100점 만점 표시) */
@@ -139,7 +141,7 @@ main { max-width: 480px; margin: 0 auto; padding: 8px 20px 40px; }
 .only { font-size: .82rem; color: var(--muted); display: flex; align-items: center; gap: 4px; }
 #report-sum { margin: 2px 2px 6px; }
 .cat { margin-top: 8px; }
-.cat-head { width: 100%; display: flex; align-items: center; gap: 8px; padding: 14px; border: 0; border-radius: 14px; background: var(--bg); font: inherit; color: var(--text); cursor: pointer; text-align: left; }
+.cat-head { width: 100%; display: flex; align-items: center; gap: 8px; padding: 14px; border: 1px solid var(--box-line); border-radius: 14px; background: var(--box); font: inherit; color: var(--text); cursor: pointer; text-align: left; }
 .cat-icon svg { width: 22px; height: 22px; display: block; fill: none; stroke: var(--navy); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .cat-name { flex: 1; font-size: 1.08rem; font-weight: 900; }
 .cat-count { font-size: .78rem; color: var(--muted); }
@@ -149,17 +151,17 @@ main { max-width: 480px; margin: 0 auto; padding: 8px 20px 40px; }
 .cat-note { margin: 8px 0 2px 14px; padding: 12px 14px; border-radius: 12px; background: var(--primary-bg); color: var(--text); font-size: .92rem; font-weight: 500; line-height: 1.5; word-break: keep-all; }
 .cat-note .pill { background: #fff; margin-right: 4px; }
 .sec-name { margin: 12px 0 2px 14px; font-size: .76rem; font-weight: 700; color: var(--muted); letter-spacing: .02em; }
-.check { width: 100%; display: flex; align-items: center; gap: 8px; padding: 13px 10px 13px 14px; border: 0; border-radius: 12px; background: none; font: inherit; font-size: .98rem; font-weight: 400; color: var(--text); cursor: pointer; text-align: left; }
+.check { width: 100%; display: flex; align-items: center; gap: 8px; padding: 13px 10px 13px 14px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; font: inherit; font-size: .98rem; font-weight: 400; color: var(--text); cursor: pointer; text-align: left; }
 .check:hover, .check[aria-expanded="true"] { background: var(--soft); }
 .check-name { flex: 1; }
-.check-detail { margin: 2px 0 6px 14px; padding: 12px 14px; background: var(--soft); border-radius: 12px; font-size: .88rem; }
+.check-detail { margin: 2px 0 6px 14px; padding: 12px 14px; background: var(--box-soft); border: 1px solid var(--box-line); border-radius: 12px; font-size: .88rem; }
 .check-detail p { margin: 0; }
 .check-detail ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .badge { flex: none; font-size: .74rem; font-weight: 700; padding: 1px 8px; border-radius: 6px; white-space: nowrap; }
 .badge.danger { background: var(--danger-bg); color: var(--danger); }
 .badge.caution { background: var(--caution-bg); color: #b45309; }
 .badge.safe { background: var(--safe-bg); color: #15803d; }  /* 작은 글씨라 대비를 위해 더 진한 초록 */
-.badge.na, .badge.info { background: var(--bg); color: var(--muted); }
+.badge.na, .badge.info { background: var(--box); color: var(--navy-2); }
 .badge.blank { background: transparent; color: var(--muted); min-width: 2.4em; text-align: center; }
 .badge.phase2 { background: var(--primary-bg); color: var(--primary); }
 /* 확인 못 함: 위험(빨강)과 헷갈리지 않게 회색 바탕 + 진회색 글자 + 물음표로 구분한다 */
@@ -168,7 +170,7 @@ main { max-width: 480px; margin: 0 auto; padding: 8px 20px 40px; }
 /* 실패한 검사 사유 (결과 카드·점검 결과 트리) */
 .check-why { display: block; margin-top: 2px; font-size: .78rem; color: var(--muted); font-weight: 400; }
 
-.block { background: var(--soft); border-radius: 16px; padding: 18px; margin-bottom: 12px; }
+.block { background: var(--box-soft); border: 1px solid var(--box-line); border-radius: 16px; padding: 18px; margin-bottom: 12px; }
 .block h2 { font-size: 1.02rem; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
 .block h3 { font-size: .95rem; margin: 16px 0 8px; }
 .pill { font-size: .72rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--primary-bg); color: var(--primary); }

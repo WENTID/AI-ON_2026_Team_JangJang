@@ -40,6 +40,8 @@ const ICONS = {
   safe: '<svg viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.6 3 8.4 7 9.5 4-1.1 7-4.9 7-9.5V6l-7-3Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="m8.5 12 2.5 2.5 4.5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   caution: '<svg viewBox="0 0 24 24"><path d="M12 4 2.8 19.5h18.4L12 4Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v4.5M12 17.2v.1" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
   danger: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="m9 9 6 6m0-6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
+  // 확인 못 함: 동그라미 안 물음표 (접속 실패로 판정할 근거가 부족할 때)
+  unknown: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9.5 9.5a2.6 2.6 0 1 1 3.8 2.3c-.8.5-1.3 1-1.3 2M12 17v.1" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
 };
 
 function esc(s) {
@@ -265,7 +267,7 @@ const CAT_ICONS = {
 let lastResult = null;
 const openCats = new Set();
 let openCheck = null;
-let detailMode = false;  // false: 확인이 필요한 항목만(처음) / true: 전체 점검 항목을 분류별로 자세히
+const detailMode = true;  // 항상 전체 점검 항목을 분류별로 보여 준다 (예전의 '자세히 보기' 체크는 없앴다)
 let aiNote = "";         // 'AI 분석' 분류 맨 위에 보여 줄 대표 근거 문장(판정 카드에서 옮겨 온 것)
 const isProblem = (s) => s === "danger" || s === "caution" || s === "unknown";  // 확인 불가도 '확인이 필요한 항목'
 const isIssue = (s) => s === "danger" || s === "caution";
@@ -338,10 +340,6 @@ function renderReport() {
     renderReport();
   }));
 }
-$("report-detail").addEventListener("change", (e) => {
-  detailMode = e.target.checked;
-  renderReport();
-});
 
 // ---------- QR 목적 비교 (안내문 사진 vs 실제 페이지) ----------
 function renderContext(d) {
@@ -405,25 +403,34 @@ function renderCross(x) {
 }
 
 // ---------- 화면 문구: 해요체로 바꿔 보여 주기 (서버 문구·테스트는 그대로 두고 화면에서만 바꾼다) ----------
-// 주의: 이 도구는 안전을 보장할 수 없으므로 '안전해요'라고 단정하지 않고 '못 찾았어요'로 말한다.
-// 제목은 짧은 라벨로, 이유는 점검 결과에서, 판정 아래에는 '행동 한 줄'만 둔다.
-const SAFE_TITLE = { none: "의심 신호가 없어요", minor: "참고할 점이 있어요", check: "한 번 더 확인하세요" };
-const DANGER_TITLE = { "피싱": "위험해요", "앱 설치": "설치하면 위험해요", "피싱 + 악성코드": "위험해요", "악성코드": "악성코드가 의심돼요" };
-const CAUTION_TITLE = { "피싱": "주의가 필요해요", "앱 설치": "설치 전에 조심하세요", "피싱 + 악성코드": "주의가 필요해요", "악성코드": "악성코드가 의심돼요" };
+// 맨 위 제목은 한 단어 키워드(안전·경고·위험)로 보여 준다.
+// 이 도구는 안전을 보장할 수 없으므로, '안전'일 때는 바로 아래 줄에 '의심 신호를 찾지 못했다'는 뜻임을 밝힌다.
+// 점수가 경고 기준에 가까운 단계(check)는 '안전' 대신 '확인 권장'으로 말한다.
+const SAFE_TITLE = { none: "안전", minor: "안전", check: "확인 권장" };
+const VERDICT_TITLE = { danger: "위험", caution: "경고" };
 
-// 판정 아래 '행동 한 줄'. 대표 근거(top_rule.id)에 따라 달라지고, 정황 미약은 비운다.
-const SAFE_ACTION = { none: "그래도 100% 안전하진 않아요.", minor: "", check: "공식 앱으로 접속하세요." };
-function actionLine(d) {
-  if (d.verdict === "safe") return SAFE_ACTION[d.safe_level] ?? "";
-  const rule = d.top_rule && d.top_rule.id;
-  if (d.verdict === "danger") {
-    if (rule === "personal_info") return "정보를 입력하지 마세요.";
-    if (rule === "app_install") return "파일을 받거나 설치하지 마세요.";
-    return "접속하지 마세요.";
+// 제목 바로 아래 한 줄: ① 예외 상황(점수와 관계없이 판정을 바꾼 사유, 검사를 못 한 경우)이 있으면 그것을,
+// ② 없으면 문제를 짧게 요약한 문장을 보여 준다.
+const SAFE_SUMMARY = { none: "의심 신호를 찾지 못했어요.", minor: "참고할 점이 조금 있어요.", check: "의심되는 점이 있어 확인이 필요해요." };
+function summaryLine(d) {
+  const kind = d.headline && d.headline.kind;
+  const reasons = d.risk_reasons || [];
+  const failures = d.failures || [];
+  // ① 예외 상황
+  if (reasons.some((r) => r.tier === "confirmed")) return "피싱 신고 목록에 등록된 주소예요. 점수와 관계없이 위험으로 판정했어요.";
+  if (kind === "피싱 + 악성코드" || kind === "악성코드") return "악성 소프트웨어를 퍼뜨리는 사이트로 등록돼 있어요.";
+  if (kind === "앱 설치") return "앱 설치 파일을 내려받는 링크예요.";
+  if (failures.some((f) => f.startsWith("페이지에 접속하지 못해"))) {
+    return d.verdict === "safe" ? "페이지에 접속하지 못해 주소만 검사했어요. 안전한지 판단할 수 없어요."
+      : "페이지에 접속하지 못해 주소만 검사했어요.";
   }
-  return rule === "app_install" ? "공식 앱 마켓에서만 설치하세요." : "공식 앱이나 안내문의 기관에서 확인하세요.";
+  if (d.verdict === "safe" && failures.length) return `검사 ${failures.length}가지를 하지 못했어요. 결과가 정확하지 않을 수 있어요.`;
+  // ② 문제 요약
+  if (d.verdict === "safe") return SAFE_SUMMARY[d.safe_level] || "";
+  return AI_NOTE[d.one_liner] || friendlyLine(d.one_liner);
 }
-// 'AI 분석' 상자 안에 보여 줄 한 줄 이유 (서버 문장 → 짧은 문장). 모르는 문장이면 해요체로만 바꿔 쓴다.
+
+// 서버 문장 → 짧은 문장 (판정 아래 요약 줄에 쓴다). 모르는 문장이면 해요체로만 바꿔 쓴다.
 const AI_NOTE = {
   "AI 분석에서 의심스러운 점이 발견되었습니다.": "AI 분석에서 의심스러운 점을 찾았어요.",
   "유명 서비스를 내세우지만 운영 주체의 사이트가 아닙니다.": "유명 서비스를 내세우지만 공식 사이트가 아니에요.",
@@ -432,11 +439,13 @@ const AI_NOTE = {
   "QR코드가 원래 인쇄된 것이 아니라 덧붙인 스티커로 보입니다.": "덧붙인 스티커 QR로 보여요.",
 };
 
+// 페이지에 접속하지 못했는데 위험 신호도 없는 경우: 본 것이 주소뿐이라 '안전'이라고 할 수 없다 → '확인 못 함'
+const fetchFailed = (d) => (d.failures || []).some((f) => f.startsWith("페이지에 접속하지 못해"));
+const isUnknown = (d) => d.verdict === "safe" && fetchFailed(d);
 function friendlyTitle(d) {
-  const kind = d.headline && d.headline.kind;
+  if (isUnknown(d)) return "확인 못 함";
   if (d.verdict === "safe") return SAFE_TITLE[d.safe_level] || d.summary;
-  const table = d.verdict === "danger" ? DANGER_TITLE : CAUTION_TITLE;
-  return table[kind] || d.summary;  // 모르는 종류면 서버 원문을 그대로 쓴다
+  return VERDICT_TITLE[d.verdict] || d.summary;  // 모르는 판정이면 서버 원문을 그대로 쓴다
 }
 
 // 문장 단위로 정확히 아는 것은 통째로 바꾸고, 나머지는 문장 끝(~습니다)만 해요체로 바꾼다.
@@ -461,15 +470,14 @@ function friendlyLine(text) {
 
 function renderResult(d) {
   // 첫 화면: 판정(색상) + 위험도(100점 만점) + 대표 예방 수칙 한 줄 + 행동 안내
-  $("verdict").className = `verdict ${d.verdict}${d.safe_level ? " lvl-" + d.safe_level : ""}`;
+  const unknown = isUnknown(d);
+  $("verdict").className = unknown ? "verdict unknown" : `verdict ${d.verdict}${d.safe_level ? " lvl-" + d.safe_level : ""}`;
   // pathLength="1": 아이콘 선이 그려지는 효과(CSS)가 모양에 상관없이 같은 길이로 동작하게 한다
-  $("verdict-icon").innerHTML = ICONS[d.verdict].split("<path ").join('<path pathLength="1" ').split("<circle ").join('<circle pathLength="1" ');
-  $("verdict-label").textContent = friendlyTitle(d);  // 해요체 제목 (서버 원문은 d.summary)
-  // 판정 아래에는 '행동 한 줄'만 둔다. 이유는 점검 결과에서 보여 주고, 대표 근거가 'AI 분석'(맥락 비교·사칭·교차 분석·스티커)이면
-  // 그 이유를 한 줄로 줄여 점검 결과의 'AI 분석' 분류 안(aiNote)에 넣는다.
-  const aiTop = !!(d.top_rule && d.top_rule.id === "ai_analysis" && d.one_liner);
-  aiNote = aiTop ? (AI_NOTE[d.one_liner] || friendlyLine(d.one_liner)) : "";
-  const line = actionLine(d);
+  $("verdict-icon").innerHTML = ICONS[unknown ? "unknown" : d.verdict].split("<path ").join('<path pathLength="1" ').split("<circle ").join('<circle pathLength="1" ');
+  $("verdict-label").textContent = friendlyTitle(d);  // 한 단어 키워드 (서버 원문은 d.summary)
+  // 판정 아래에는 예외 상황이나 문제 요약 한 줄을 둔다. 같은 문장이 두 번 나오지 않게 'AI 분석' 분류 안의 안내(aiNote)는 비운다.
+  aiNote = "";
+  const line = summaryLine(d);
   $("one-liner").textContent = line;
   $("one-liner").hidden = !line;
   // 위험도(100점 만점) + 막대 + 경고·위험 눈금
@@ -482,20 +490,12 @@ function renderResult(d) {
   // (판정 카드의 '일부 검사를 하지 못했어요' 안내는 뺐다. 검사하지 못한 항목은 점검 결과에 '확인 불가'로 남는다)
   $("more").open = false;
 
-  // 점검 결과 트리: 문제가 있는 대분류만 처음부터 펼쳐 둔다.
+  // 점검 결과 트리: 접어 두지 않고 처음부터 모든 분류를 펼쳐서 보여 준다. (분류 제목을 누르면 접을 수 있다)
   lastResult = d;
   openCats.clear();
   openCheck = null;
-  detailMode = false;
-  $("report-detail").checked = false;
-  d.report.filter((c) => c.issues).forEach((c) => openCats.add(c.id));
+  d.report.forEach((c) => openCats.add(c.id));
   renderReport();
-  // 점검 결과 상자: 기본은 접고, 문제 항목이 있을 때만 자동으로 펼친다.
-  // 목록에 보이는 '확인이 필요한 항목'(위험·경고·확인 불가)과 같은 기준으로 센다.
-  const issueCount = d.report.filter((c) => c.kind !== "safe")
-    .reduce((n, c) => n + c.sections.reduce((m, s) => m + s.checks.filter((k) => isProblem(k.status)).length, 0), 0);
-  $("report-title").textContent = issueCount ? `점검 결과 보기 · 확인 필요 ${issueCount}건` : "점검 결과 보기";
-  $("report-box").open = issueCount > 0;
 
   $("r-input").textContent = d.input_url;
   $("r-final").textContent = d.final_url;

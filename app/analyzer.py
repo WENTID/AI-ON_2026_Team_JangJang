@@ -1,18 +1,22 @@
-"""분석 파이프라인: 스냅샷 → 신호 수집 → (필요하면) AI 사칭 판별 → 점수·판정 → 결과.
+"""분석 파이프라인: 스냅샷 → 규칙 신호 수집 → AI 검사(사칭 판별 + 자율 영역, 동시에 실행) → 맥락 비교 → 점수·판정 → 결과.
 
 실시간 분석과 검증 스크립트가 같은 함수를 쓴다.
 검증할 때는 use_db / use_whitelist / use_ai 로 DB·신뢰 목록·AI를 켜고 끄며 효과를 비교한다.
 """
+from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import parse_qsl, urlsplit
 
 from . import ai_judge, config, hierarchy
 from .brand import brands_in_text, find_brand, find_lookalike, official_brand
-from .context import analyze_context
+from .context import analyze_context, readable_notice
 from .cross_check import analyze_cross
 from .lookups import age_days
 from .page import SENSITIVE_KINDS, extract
 from .scoring import VERDICT_LABEL, make_signal, score
 from .urls import domain_label, host_matches, hostname, is_ip, registrable, subdomain, suffix
+
+# AI 검사의 자율 영역은 사칭 판별과 서로 독립이라 동시에 실행한다. (기다리는 시간을 호출 한 번 수준으로)
+_ai_pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="ai-check")
 
 CERT_PROBLEM = {
     "expired": "인증서가 만료됨",
@@ -113,7 +117,7 @@ FAILURE_TEXT = {
     "ai": "AI 사칭 판별을 하지 못했어요 ({사유})",
     "notice": "QR 안내문 사진을 읽지 못했어요 ({사유})",
     "context": "QR 안내문과 페이지의 목적을 비교하지 못했어요 ({사유})",
-    "cross_check": "AI 교차 분석을 하지 못했어요 ({사유})",
+    "cross_check": "AI 검사(자율 영역)를 하지 못했어요 ({사유})",
     "db": "피싱 DB를 조회하지 못했어요",
     "domain_age": "도메인 등록일을 확인하지 못했어요",
     "cert": "인증서를 확인하지 못했어요",
@@ -132,6 +136,28 @@ def failure_messages(failed: set, unavailable: dict, trace: dict, fetched: bool)
             continue
         out.append(FAILURE_TEXT[key].format(사유=unavailable.get(key) or "알 수 없는 오류"))
     return out
+
+
+AGREEMENT_LABEL = {
+    "both": "규칙과 AI가 모두 위험 신호를 확인했습니다. (신뢰도 높음)",
+    "rule_only": "AI 의견 불일치: 규칙은 위험 신호를 찾았지만 AI는 찾지 못했습니다. (규칙 점수는 그대로 반영)",
+    "ai_only": "AI만 의심 정황을 찾았습니다. (AI 점수 상한 안에서만 반영)",
+    "none": "규칙과 AI 모두 위험 신호를 찾지 못했습니다.",
+    "not_run": "AI 검사를 하지 않아 규칙 결과와 비교하지 않았습니다.",
+}
+
+
+def agreement(signals: list[dict], ai_ran: bool) -> dict:
+    """더블체크 결과 비교(11/27 팀 결정). 규칙과 AI는 서로의 결과를 모르는 채 판단하고, 비교는 프로그램이 한다.
+    규칙 쪽 위험 = AI 신호를 뺀 점수만으로 '경고' 이상 / AI 쪽 위험 = AI 판단 신호가 하나라도 있음."""
+    ai_ids = set(config.scoring().get("ai_signals", [])) | {"ai_context_mismatch"}
+    if not ai_ran:
+        state = "not_run"
+    else:
+        rule_risk = score([s for s in signals if s["id"] not in ai_ids])["verdict"] != "safe"
+        ai_risk = any(s["id"] in ai_ids for s in signals)
+        state = "both" if rule_risk and ai_risk else "rule_only" if rule_risk else "ai_only" if ai_risk else "none"
+    return {"state": state, "label": AGREEMENT_LABEL[state]}
 
 
 def headline(phishing_verdict: str, malware: bool, notice_count: int, download: bool = False,
@@ -265,20 +291,38 @@ def analyze(snap: dict, *, use_ai: bool = True, use_db: bool = True, use_whiteli
         notices.append({"id": "malware_db", "escalate": True,
                         "detail": "악성·원치 않는 소프트웨어 배포 사이트로 등록됨 (Google Safe Browsing)"})
 
-    # ======== 수칙 1 (계속). AI 사칭 판별 (규칙만으로 애매할 때만) ========
+    # ======== AI 검사: 고정 항목(사칭 판별) + 자율 영역 (11/27·12/1 팀 결정) ========
+    # 모든 입력에 적용한다(링크 직접 입력 포함). 다만 결과가 이미 분명하면 AI를 부르지 않는다(분당 한도 절약).
+    # 두 호출은 서로 독립이고 규칙 결과를 받지 않으므로(더블체크) 동시에 실행한다.
+    fetched = not trace["error"] and (trace["status"] or 0) < 400
     pre = score(signals)
     ai = {"status": "skipped", "message": "", "result": None, "model": None}
+    ai_skip = None
     if not use_ai or not settings["ai"]["enabled"]:
-        ai["message"] = "AI 분석 꺼짐"
+        ai_skip = "AI 분석 꺼짐"
     elif any(s["tier"] == "confirmed" for s in signals):
-        ai["message"] = "피싱 DB 등재로 AI 분석 생략"
+        ai_skip = "피싱 DB 등재로 AI 분석 생략"
     elif trusted:
-        ai["message"] = "신뢰 사이트라 AI 분석 생략"
-    elif not page or not (page["title"] or page["text"]):
+        ai_skip = "신뢰 사이트라 AI 분석 생략"
+    elif pre["score"] >= settings["ai"]["skip_if_rule_score_at_least"]:
+        ai_skip = "규칙 점수만으로 위험이 확실해 AI 분석 생략"
+    has_page = bool(page and (page["title"] or page["text"]))
+
+    def cross_task() -> dict:
+        try:
+            info = readable_notice(context_image_id) if use_ai and not ai_skip and fetched and has_page else None
+            return analyze_cross(context_image_id, info, page=page if fetched else None,
+                                 final_domain=fin_host, use_ai=use_ai, skip=ai_skip, wait=ai_wait)
+        except Exception as e:  # noqa: BLE001 - 자율 영역이 실패해도 나머지 분석은 계속
+            return {"status": "error", "message": f"자율 영역 검사 실패 ({type(e).__name__})", "findings": [],
+                    "dropped": 0, "with_notice": False, "max_points": 0, "signal": None}
+    cross_job = _ai_pool.submit(cross_task)
+
+    if ai_skip:
+        ai["message"] = ai_skip
+    elif not has_page:
         ai["message"] = "분석할 페이지 내용이 없음" + (f" (접속 결과: {trace['error'] or 'HTTP ' + str(trace['status'])})"
                                                    if trace["error"] or (trace["status"] or 0) >= 400 else "")
-    elif pre["score"] >= settings["ai"]["skip_if_rule_score_at_least"]:
-        ai["message"] = "규칙 점수만으로 위험이 확실해 AI 분석 생략"
     else:
         res = ai_judge.judge_page(page, fin_host, wait=ai_wait, url=final_url if ai_url_cache else None)
         ai.update(status=res["status"], model=res["model"])
@@ -289,21 +333,18 @@ def analyze(snap: dict, *, use_ai: bool = True, use_db: bool = True, use_whiteli
                 signals.append(sig)
         else:
             ai["message"] = res["error"]
+    cross = cross_job.result()
+    if cross["signal"]:
+        signals.append(cross["signal"])
 
-    # ======== 수칙 4. 출처가 불분명한 QR 주의 — QR 안내문 맥락 (2단계) ========
-    # 안내문(Gemini 멀티모달로 읽음)과 접속 페이지의 목적이 맞는지 Jev로 판정. 사진이 없으면(링크 직접 입력) 건너뜀.
+    # ======== 맥락 비교 — QR 안내문과 페이지 목적 (복합 QR에만 적용) ========
+    # 안내문(Gemini 멀티모달로 읽음)과 접속 페이지의 목적이 맞는지 Jev로 판정. 사진이 없거나(링크 직접 입력) 단순 QR이면 건너뜀.
     # 접속 실패(오류·HTTP 400 이상)면 오류 화면을 '페이지 목적'으로 오해하지 않도록 비교하지 않는다.
-    fetched = not trace["error"] and (trace["status"] or 0) < 400
+    # 강한 불일치(ai_context_mismatch)는 킬 스위치: 점수와 상관없이 '위험'.
     context = analyze_context(context_image_id, page=page if fetched else None,
                               ai_result=ai["result"] if fetched else None, download_name=download_name,
                               fetch_note=trace["error"] or f"HTTP {trace['status']}")
     signals.extend(context["signals"])
-    # 2차 교차 분석: 안내문 사진과 페이지를 함께 보고 위 검사들이 다루지 않은 어긋남을 찾는다. (Gemini 멀티모달)
-    cross = analyze_cross(context_image_id, context, page=page if fetched else None,
-                          ai_result=ai["result"] if fetched else None,
-                          final_domain=urlsplit(final_url).hostname or "", signals=signals, use_ai=use_ai)
-    if cross["signal"]:
-        signals.append(cross["signal"])
 
     # ---- 최종 판정 ----
     # 피싱 판정과 기타 위협은 따로 계산하고 따로 표시한다.
@@ -327,9 +368,7 @@ def analyze(snap: dict, *, use_ai: bool = True, use_db: bool = True, use_whiteli
         "whitelist": None if use_whitelist else "신뢰 목록 끔",
         "context": None if context["status"] == "ok" else context["message"],
         "notice": None if context["notice"] else (context["message"] or "안내문 사진 없음"),
-        "cross_check": cross["message"] if cross["status"] != "ok" else (
-            f"발견 {len(cross['findings'])}건, 점수 미반영 (아래 'AI가 추가로 발견한 점')"
-            if cross["findings"] and not cross["signal"] else None),
+        "cross_check": cross["message"] if cross["status"] != "ok" else None,
     }
     # 위 항목 중 '하려 했지만 실패한' 것 → 화면에 '확인 불가'(나머지는 '해당 없음')
     failed = {k for k, bad in {
@@ -340,10 +379,12 @@ def analyze(snap: dict, *, use_ai: bool = True, use_db: bool = True, use_whiteli
         "cert": not is_http and not snap["cert"].get("checked"),
         "context": context["status"] == "error",
         "notice": bool(context.get("notice_status")),
-        "cross_check": cross["status"] == "error",
+        "cross_check": cross["status"] == "error" or (cross["status"] == "skipped" and not fetched and use_ai
+                                                      and not ai_skip),
     }.items() if bad and unavailable.get(k)}
     # 단순 QR(QR이 화면 대부분을 채운 사진)은 안내문이 없으므로 안내문 관련 검사 결과를 비워 둔다('-').
-    blank = {"context", "cross_check", "notice"} if context["status"] == "qr_only" else set()
+    # AI 검사 자율 영역(cross_check)은 안내문이 없어도 페이지를 검사하므로 비우지 않는다.
+    blank = {"context", "notice"} if context["status"] == "qr_only" else set()
     rules = hierarchy.build(verdict=verdict, phishing_verdict=phishing_verdict, risk_reasons=risk_reasons,
                             safe_reasons=final["safe_reasons"], notices=notices, unavailable=unavailable,
                             failed=failed, blank=blank)
@@ -374,7 +415,7 @@ def analyze(snap: dict, *, use_ai: bool = True, use_db: bool = True, use_whiteli
         # 하려 했지만 실패한 검사의 사유를 사람이 읽는 문장으로 (결과 카드에 표시). 없으면 빈 목록
         "failures": failures,
         "score": final["score"],
-        # 화면 표시용 위험도: 100점 만점으로 자른다. (판정은 원점수 score 로 이미 끝났으므로 영향 없음)
+        # 화면 표시용 위험도. 점수는 scoring.json 의 max_score(100점)에서 이미 잘려 있다.
         "risk_display": {"value": min(final["score"], 100), "max": 100,
                          "caution": th["caution"], "danger": th["danger"]},
         "breakdown": final["breakdown"],
@@ -390,6 +431,8 @@ def analyze(snap: dict, *, use_ai: bool = True, use_db: bool = True, use_whiteli
         "ai": ai,
         "context": context,
         "cross_check": cross,
+        # 더블체크 비교: 규칙과 AI가 같은 결론인지 (both / rule_only / ai_only / none / not_run)
+        "ai_agreement": agreement(signals, ai["status"] == "ok" or cross["status"] == "ok" or context["status"] == "ok"),
         "page": {"title": page["title"], "requested_info": page["requested_info"]} if page else None,
         "checks": {
             "fetch": trace["error"] or f"HTTP {trace['status']}",

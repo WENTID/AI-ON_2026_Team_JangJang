@@ -1,14 +1,13 @@
-"""2차 교차 분석 테스트. Gemini 응답은 가짜로 바꿔 넣어 네트워크 없이 검사한다.
-실행: .venv\\Scripts\\python -m pytest
+"""AI 검사 자율 영역 테스트. Gemini 응답은 가짜로 바꿔 넣어 네트워크 없이 검사한다.
+실행: .venv\Scripts\python -m pytest
 """
 import pytest
 
 from app import config, cross_check
-from app.scoring import make_signal
 
 NOTICE_TEXT = "공영주차장 요금 정산 안내\n주차요금 2,000원\n문의 02-123-4567"
 PAGE = {"title": "주차요금 결제", "text": "결제 금액 15,000원을 입력하세요. 고객센터 010-9999-0000", "requested_info": ["카드번호"]}
-CONTEXT = {"status": "ok", "notice": {"text": NOTICE_TEXT}}
+NOTICE = {"text": NOTICE_TEXT}
 
 
 def finding(sev="높음", ne="주차요금 2,000원", pe="결제 금액 15,000원", persp="금액·요금"):
@@ -17,26 +16,18 @@ def finding(sev="높음", ne="주차요금 2,000원", pe="결제 금액 15,000�
 
 
 @pytest.fixture
-def mode(monkeypatch):
-    """점수 반영 방식을 바꿔 가며 시험한다."""
-    base = config.settings()
-
-    def set_mode(m):
-        s = {**base, "cross_check": {**base["cross_check"], "scoring": m, "enabled": True},
-             "ai": {**base["ai"], "enabled": True}}
-        monkeypatch.setattr(config, "settings", lambda: s)
-    return set_mode
-
-
-@pytest.fixture
 def fake_gemini(monkeypatch):
     state = {"findings": [finding()], "calls": []}
 
-    def fake_ask(image_id, notice_text, page_info, already):
-        state["calls"].append(already)
+    def fake_ask(image_id, notice_text, page_info, wait=False):
+        state["calls"].append({"notice_text": notice_text, "page_info": page_info})
         return {"status": "ok", "findings": state["findings"]}
     monkeypatch.setattr(cross_check, "_ask", fake_ask)
     return state
+
+
+def run(notice=NOTICE, **kw):
+    return cross_check.analyze_cross("img1" if notice else None, notice, page=PAGE, final_domain="pay.example", **kw)
 
 
 def test_quote_must_exist_in_source():
@@ -48,43 +39,52 @@ def test_quote_must_exist_in_source():
     assert len(kept) == 1 and len(dropped) == 2  # 지어낸 인용·근거 없는 발견은 제외
 
 
-def test_display_only_shows_but_no_score(mode, fake_gemini):
-    mode("display_only")
-    r = cross_check.analyze_cross("img1", CONTEXT, page=PAGE, ai_result=None, final_domain="pay.example", signals=[])
-    assert r["status"] == "ok" and len(r["findings"]) == 1 and r["signal"] is None
-
-
-def test_weak_capped(mode, fake_gemini):
-    mode("weak_capped")
+def test_grades_convert_to_points_within_area_cap(fake_gemini):
+    c = config.settings()["cross_check"]
+    r = run()
+    assert r["status"] == "ok" and r["with_notice"] and r["signal"]["points"] == c["points"]["높음"]
+    assert r["signal"]["id"] == "ai_cross_finding" and r["signal"]["tier"] == "weak"
+    # 여러 건이어도 영역 상한(max_points)까지만
     fake_gemini["findings"] = [finding(), finding(sev="중간", ne="문의 02-123-4567", pe="고객센터 010-9999-0000",
                                                   persp="연락처·계좌")]
-    r = cross_check.analyze_cross("img1", CONTEXT, page=PAGE, ai_result=None, final_domain="pay.example", signals=[])
-    s = r["signal"]
-    assert s["id"] == "ai_cross_finding" and s["tier"] == "weak"
-    assert s["points"] == config.settings()["cross_check"]["max_points"]  # 15 + 8 → 상한 15
+    r = run()
+    assert len(r["findings"]) == 2 and r["signal"]["points"] == c["max_points"]
+    fake_gemini["findings"] = [finding(sev="낮음")]
+    assert run()["signal"]["points"] == c["points"]["낮음"]
+    fake_gemini["findings"] = []
+    r = run()
+    assert r["status"] == "ok" and r["signal"] is None
 
 
-def test_with_other_signals_needs_other_risk(mode, fake_gemini):
-    mode("with_other_signals")
-    args = dict(page=PAGE, ai_result=None, final_domain="pay.example")
-    assert cross_check.analyze_cross("img1", CONTEXT, signals=[], **args)["signal"] is None
-    other = [make_signal("new_domain", "생성 3일")]
-    assert cross_check.analyze_cross("img1", CONTEXT, signals=other, **args)["signal"]["points"] > 0
+def test_runs_without_notice_on_page_only(fake_gemini):
+    """링크 직접 입력·단순 QR처럼 안내문이 없어도 페이지만 보고 검사한다. (모든 입력에 적용)"""
+    fake_gemini["findings"] = [finding(ne="", pe="결제 금액 15,000원", persp="금전 요구")]
+    r = run(notice=None)
+    assert r["status"] == "ok" and not r["with_notice"] and len(r["findings"]) == 1
+    assert fake_gemini["calls"][0]["notice_text"] is None
+    # 안내문이 없는데 안내문 근거를 인용하면(지어낸 것) 제외
+    fake_gemini["findings"] = [finding()]
+    r = run(notice=None)
+    assert r["findings"] == [] and r["dropped"] == 1
 
 
-def test_already_checked_items_are_given_to_ai(mode, fake_gemini):
-    mode("display_only")
-    other = [make_signal("ai_context_mismatch", "안내문 주차, 페이지 이벤트")]
-    cross_check.analyze_cross("img1", CONTEXT, page=PAGE, ai_result=None, final_domain="pay.example", signals=other)
-    already = fake_gemini["calls"][0]
-    assert "신규 등록 도메인" in already                       # 정책 검사 항목
-    assert "AI 판단: 안내문과 페이지 목적 불일치" in already    # 1차 맥락 검사 항목
-    assert any("이번 검사에서 발견됨" in x for x in already)     # 실제로 걸린 신호
-    assert not any("교차 분석" in x for x in already)           # 자기 자신은 제외
+def test_domain_can_be_quoted_as_page_evidence(fake_gemini):
+    fake_gemini["findings"] = [finding(ne="", pe="pay.example", persp="기관 사칭")]
+    assert len(run(notice=None)["findings"]) == 1
 
 
-def test_skipped_without_notice(mode, fake_gemini):
-    mode("weak_capped")
-    for ctx in ({"status": "no_context", "notice": None}, {"status": "qr_only", "notice": None}):
-        r = cross_check.analyze_cross("img1", ctx, page=PAGE, ai_result=None, final_domain="x", signals=[])
-        assert r["status"] == "skipped" and fake_gemini["calls"] == []
+def test_ai_is_not_given_rule_results(fake_gemini):
+    """더블체크: AI에게 규칙·1차 검사 결과를 주지 않는다. 페이지 정보와 안내문 글자만 준다."""
+    run()
+    call = fake_gemini["calls"][0]
+    assert set(call["page_info"]) == {"도메인", "제목", "본문 일부", "입력란"} and call["notice_text"] == NOTICE_TEXT
+    assert "이미 검사한 항목" not in cross_check._prompt(True) + cross_check._prompt(False)
+    assert "금액·요금" in cross_check._prompt(True) and "금액·요금" not in cross_check._prompt(False)  # 안내문 관점은 사진이 있을 때만
+
+
+def test_skipped_when_ai_off_or_obvious(fake_gemini):
+    assert run(use_ai=False)["status"] == "skipped"
+    r = run(skip="신뢰 사이트라 AI 분석 생략")
+    assert r["status"] == "skipped" and r["message"] == "신뢰 사이트라 AI 분석 생략"
+    r = cross_check.analyze_cross(None, None, page=None, final_domain="x")
+    assert r["status"] == "skipped" and fake_gemini["calls"] == []

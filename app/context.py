@@ -4,9 +4,10 @@
   1. 안내문 읽기: notice.read_notice() — Gemini가 카메라 프레임·업로드 사진에서 안내문 글자·목적을 읽음
   2. 페이지 요약: AI 사칭 판별 결과(페이지 목적·표방 서비스·요구 정보)가 있으면 그것을, 없으면 페이지 제목·본문 일부를 씀
   3. 맥락 판정: Jev에 '안내문 목적과 페이지 목적·요구 정보가 일치하는가'를 묻고 불일치 확률을 받음
-     - 불일치 확률 ≥ context.mismatch_strong → ai_context_mismatch (강한 신호)
+     - 불일치 확률 ≥ context.mismatch_strong → ai_context_mismatch (킬 스위치: 점수와 상관없이 '위험', 11/27 확정)
      - 불일치 확률 ≥ context.mismatch_check  → ai_context_unclear (약한 신호, 확인 권장)
-     - Jev가 실패하면 Gemini로 대신 판정 (확률이 없으므로 '불일치'면 강한 신호)
+     - Jev가 실패하면 Gemini로 대신 판정. 확률이 없는 대체 판정이라 킬 스위치는 발동하지 않고 약한 신호로만 반영
+     - 안내문 글자를 못 읽어 Jev에 사진을 직접 넣은 경우(대체 수단)도 킬 스위치는 발동하지 않음
   4. 덧붙인 스티커: 안내문 읽기에서 스티커 의심이면 qr_sticker (약한 신호)
 AI가 '피싱이냐'를 판정하지 않는다. 목적이 맞는지만 묻고, 점수 반영은 scoring.json 이 한다.
 질문 문구 선택 근거: eval/jev_prompt_results.md (V3: 영어 지시 + 한국어 데이터), 오타 내성: eval/jev_typo_results.md
@@ -107,9 +108,8 @@ def _jev_image_fallback(out: dict, image_id: str, summary: dict, cfg: dict) -> N
     out.update(status="ok", engine="Jev (사진 직접)", decision=a["choice"], p_mismatch=p,
                notice_purpose="사진에서 직접 판단")
     line = f"안내문 사진과 페이지 목적 '{out['page_purpose'] or '알 수 없음'}' 비교 (불일치 확률 {p:.2f}, 안내문 글자 읽기 실패로 사진 직접 판단)"
-    if p >= cfg["mismatch_strong"]:
-        out["signals"].append(make_signal("ai_context_mismatch", line, source="AI 판단"))
-    elif p >= cfg["mismatch_check"]:
+    # 안내문 읽기에 실패한 경우의 대체 수단이라 킬 스위치(ai_context_mismatch)는 쓰지 않고 약한 신호로만 반영한다.
+    if p >= cfg["mismatch_check"]:
         out["signals"].append(make_signal("ai_context_unclear", line, source="AI 판단"))
     if p_sticker >= cfg.get("jev_sticker_threshold", 0.8):
         out["signals"].append(make_signal("qr_sticker", f"QR이 덧붙인 스티커로 보임 (확률 {p_sticker:.2f})", source="AI 판단"))
@@ -195,10 +195,29 @@ def analyze_context(image_id: str | None, *, page: dict | None = None, ai_result
             out["signals"].append(make_signal("ai_context_unclear", f"{purpose_line} (불일치 확률 {p:.2f})",
                                               source="AI 판단"))
     elif out["decision"] == "불일치":
-        out["signals"].append(make_signal("ai_context_mismatch", f"{purpose_line} (Gemini 대체 판정)",
+        # 확률이 없는 대체 판정이라 킬 스위치는 쓰지 않는다.
+        out["signals"].append(make_signal("ai_context_unclear", f"{purpose_line} (Gemini 대체 판정: 불일치)",
                                           source="AI 판단"))
     out["message"] = {"일치": "안내문 목적과 페이지 목적이 일치", "불일치": "안내문 목적과 페이지 목적이 다름",
                       "판단불가": "정보가 부족해 판단하지 못함"}.get(out["decision"], "")
-    if out["signals"] and any(s["id"] == "ai_context_unclear" for s in out["signals"]):
+    if out["engine"] == "Jev" and any(s["id"] == "ai_context_unclear" for s in out["signals"]):
         out["message"] = "안내문 목적과 페이지 목적이 다를 수 있음"
     return out
+
+
+def readable_notice(image_id: str | None) -> dict | None:
+    """AI 검사 자율 영역에 함께 넘길 안내문. 안내문을 읽을 수 있었던 경우에만 {"text": 글자}, 아니면 None.
+    (사진 없음·단순 QR·읽기 실패·글자 부족이면 None → 자율 영역은 페이지만 검사)
+    안내문 읽기 작업은 analyze_context 와 같은 것을 함께 쓰므로 Gemini를 두 번 부르지 않는다."""
+    if image_path(image_id) is None or not config.settings()["context"]["enabled"]:
+        return None
+    ratio = load_meta(image_id).get("qr_ratio")
+    if ratio is not None and ratio >= config.settings()["context"]["skip_qr_ratio"]:
+        return None
+    read = notice.read_notice(image_id)
+    if read["status"] != "ok":
+        return None
+    n = read["result"]
+    if not n["readable"] or len("".join(n["full_text"].split())) < config.settings()["notice"]["min_chars"]:
+        return None
+    return {"text": n["full_text"]}

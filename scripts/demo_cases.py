@@ -1,4 +1,5 @@
-"""시연용 사례: 'URL만 보면 안전(정황 미약)인데, QR 안내문과 비교하면 목적이 달라 경고'인 경우를 재현한다.
+"""시연용 사례: 'URL만 보면 안전(정황 미약)인데, QR 안내문과 비교하면 목적이 달라 위험'인 경우를 재현한다.
+(12/1부터 안내문과 목적 강한 불일치는 킬 스위치라 점수와 상관없이 '위험'으로 판정한다.)
 
 가짜 페이지는 demo_site/*.html 이고, 서버의 /demo-site/<이름> 주소로 열린다. (폼 전송 없음, 검색 노출 차단)
 안내문 포스터(QR 포함)는 demo/case*.png 로 만든다. QR에는 배포 주소(--base)의 가짜 페이지 주소가 들어간다.
@@ -25,9 +26,9 @@ OUT = ROOT / "demo"
 
 # (번호, 안내문 id(eval/ocr_cases.json), 가짜 페이지, 스티커, 설명, 기대 결과)
 CASES = [
-    (1, "parking", "event", False, "주차요금 안내문 → 경품 이벤트 응모(이름·휴대폰·주소)", "경고"),
-    (2, "food", "invest", False, "식당 테이블 주문 안내문 → 주식 정보 오픈채팅방", "경고"),
-    (3, "parcel", "signup", False, "택배 보관함 안내문 → 쇼핑 회원가입(이름·생년월일·휴대폰)", "경고"),
+    (1, "parking", "event", False, "주차요금 안내문 → 경품 이벤트 응모(이름·휴대폰·주소)", "위험"),
+    (2, "food", "invest", False, "식당 테이블 주문 안내문 → 주식 정보 오픈채팅방", "위험"),
+    (3, "parcel", "signup", False, "택배 보관함 안내문 → 쇼핑 회원가입(이름·생년월일·휴대폰)", "위험"),
     (4, "parking", "parking", False, "(대조군) 주차요금 안내문 → 주차요금 정산 페이지", "정황 미약 (그대로)"),
     (5, "parking", "event", True, "주차요금 안내문 + QR 위 덧붙인 스티커 → 경품 이벤트", "위험"),
 ]
@@ -80,6 +81,11 @@ def _show(n, desc, expect, plain, ctx):
     print(f"  안내문 목적 '{c['notice_purpose']}' vs 페이지 목적 '{c['page_purpose']}' → {c['decision']}"
           f" (불일치 확률 {c['p_mismatch']}, {c['engine']})"
           + (" · 스티커 의심" if c["notice"] and c["notice"]["sticker"] else ""))
+    for label, r in (("URL만", plain), ("안내문과", ctx)):
+        x = r["cross_check"]
+        found = "; ".join(f"[{f['severity']}·{f['perspective']}] {f['description']}" for f in x["findings"])
+        print(f"  AI 자율 영역({label}): {x['message']}" + (f" → {found}" if found else "")
+              + f" | 사칭 판별: {r['ai']['message']} | {r['ai_agreement']['label']}")
 
 
 def cmd_check_remote(base: str) -> None:

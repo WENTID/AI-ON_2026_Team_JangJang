@@ -228,7 +228,7 @@ def test_hierarchy_top_is_crime_type():
     assert [i["id"] for i in checks["https"]["items"]] == ["http", "http_sensitive_form"]
     assert [i["id"] for i in checks["domain_age"]["items"]] == ["new_domain", "new_domain_brand"]
     assert "http_form" not in checks and "new_domain_brand" not in checks
-    assert r["risk_display"]["value"] == 100 and r["score"] > 100  # 화면 표시는 100점 상한
+    assert r["risk_display"]["value"] == 100 and r["score"] == 100  # 총점은 100점에서 자른다
 
 
 def test_verdict_label_caution_is_warning():
@@ -306,14 +306,15 @@ def test_ai_brand_mismatch_when_ai_is_sure():
           "official_domain_guess": "ledger.com", "domain_matches_service": False, "confidence": 0.9, "reason": ""}
     sig, _ = ai_signal(ai, "ledger-update.example.net")
     assert sig["id"] == "ai_brand_mismatch"
-    assert score([sig])["verdict"] == "caution"
+    assert score([sig])["verdict"] == "caution" and score([sig])["score"] == 30  # 35점이지만 AI 상한 30점
     # AI 확신이 부족하거나 운영 주체 여부를 모르면 약한 신호(10점)로만
     assert ai_signal({**ai, "confidence": 0.7}, "ledger-update.example.net")[0]["id"] == "ai_brand_claim"
     assert ai_signal({**ai, "domain_matches_service": None}, "ledger-update.example.net")[0]["id"] == "ai_brand_claim"
-    assert score([sig, make_signal("valid_cert", "")])["verdict"] == "caution"
-    # 무료 호스팅과 겹쳐도 10 + 35 = 45 → 경고 (위험은 아님)
+    # AI 상한 30점에서 정상 인증서 −5를 받으면 25점 → AI 단독으로는 '확인 권장'(안전 구간)에 그친다. (12/1 AI 상한 도입의 영향)
+    assert score([sig, make_signal("valid_cert", "")])["score"] == 25
+    # 무료 호스팅과 겹치면 10 + 30 = 40 → 경고 (위험은 아님)
     r = score([make_signal("hosting_platform", ""), sig])
-    assert r["verdict"] == "caution" and r["score"] == 45
+    assert r["verdict"] == "caution" and r["score"] == 40
 
 
 def test_safe_levels_split_display_only():
@@ -326,3 +327,46 @@ def test_safe_levels_split_display_only():
     snap["cert"] = {"checked": True, "valid": True, "kind": None, "error": None}
     r = analyze(snap, use_ai=False)
     assert r["verdict"] == "safe" and r["safe_level"] == "none" and r["verdict_label"] == "정황 없음"
+
+
+# ---------- AI 상한: AI는 보조 도구 (12/1) ----------
+def test_ai_signals_are_capped():
+    from app import config
+    cap = config.scoring()["ai_cap"]
+    ai = [make_signal("ai_impersonation", ""), make_signal("ai_context_unclear", ""), make_signal("qr_sticker", "")]
+    r = score(ai)
+    assert r["score"] == cap and r["breakdown"]["ai_raw"] == 40 + 10 + 15 and r["verdict"] == "caution"  # AI 단독은 최대 경고
+    # 규칙 근거가 함께 있으면 위험까지 갈 수 있다. 규칙 신호는 상한 없이 그대로 더한다.
+    r = score(ai + [make_signal("brand_lookalike", "")])
+    assert r["score"] == cap + 35 and r["verdict"] == "danger"
+    # 규칙과 AI가 같은 사칭을 함께 잡으면 규칙 점수(40)를 남긴다. (AI 상한에 깎이지 않게)
+    r = score([make_signal("brand_form_mismatch", ""), make_signal("ai_impersonation", "")])
+    assert r["score"] == 40 and r["breakdown"]["ai"] == 0
+
+
+def test_total_score_is_clipped_at_100():
+    r = score([make_signal(s, "") for s in ("brand_lookalike", "ip_host", "download", "brand_form_mismatch")])
+    assert r["score"] == 100 and r["verdict"] == "danger"
+
+
+def test_agreement_between_rules_and_ai():
+    from app.analyzer import agreement
+    rule, ai = make_signal("brand_lookalike", ""), make_signal("ai_impersonation", "")
+    weak = make_signal("long_url", "")
+    assert agreement([rule, ai], True)["state"] == "both"
+    assert agreement([rule], True)["state"] == "rule_only"       # 규칙 위험·AI 안전 → 'AI 의견 불일치'
+    assert agreement([weak, ai], True)["state"] == "ai_only"     # 규칙은 경고 미만·AI만 발견
+    assert agreement([weak], True)["state"] == "none"
+    assert agreement([rule], False)["state"] == "not_run"
+
+
+def test_non_web_qr_gets_guidance_not_error():
+    import pytest
+    from app.urls import NOT_WEB_MESSAGE, InvalidUrl, normalize_input
+    for text in ("intent://scan/#Intent;scheme=zxing;end", "market://details?id=x", "smsto:01012345678:hi",
+                 "WIFI:S:cafe;T:WPA;P:1234;;", "tel:0212345678", "BEGIN:VCARD"):
+        with pytest.raises(InvalidUrl) as e:
+            normalize_input(text)
+        assert str(e.value) == NOT_WEB_MESSAGE and "검사 대상이 아니" in NOT_WEB_MESSAGE
+    assert normalize_input("naver.com") == "https://naver.com"
+    assert normalize_input("localhost:8000/a") == "https://localhost:8000/a"

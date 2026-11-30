@@ -7,8 +7,13 @@
     "danger": 60
   },
   "weak_cap": 45,
+  "_ai_cap_설명": "AI는 보조 도구다(12/1 팀 결정). ai_signals 에 적힌 AI 판단 신호의 점수 합계는 ai_cap 점까지만 반영한다. AI 단독으로는 최대 '경고'이고 '위험'은 규칙 근거가 있어야 한다. 규칙 신호는 상한 없이 그대로 합산(약한 신호만 weak_cap). 총점은 max_score 에서 자른다. 킬 스위치(tier=confirmed: 피싱 DB 등재, 안내문과 목적 강한 불일치)와 악성코드 DB 등재는 점수와 상관없이 '위험'.",
+  "ai_cap": 30,
+  "ai_signals": ["ai_impersonation", "ai_brand_mismatch", "ai_brand_claim", "ai_context_unclear", "qr_sticker", "ai_cross_finding"],
+  "max_score": 100,
   "signals": {
     "phishing_db":            {"tier": "confirmed", "points": 0,  "label": "피싱 DB 등재"},
+    "ai_context_mismatch":    {"tier": "confirmed", "points": 0,  "label": "AI 판단: 안내문과 페이지 목적 불일치", "_설명": "킬 스위치(11/27 확정). Jev 불일치 확률이 settings.context.mismatch_strong 이상일 때만. 안내문 읽기 실패·접속 실패·대체 판정이면 발동하지 않음"},
 
     "brand_lookalike":        {"tier": "strong", "points": 35, "label": "유명 브랜드 유사 도메인"},
     "new_domain":             {"tier": "strong", "points": 10, "label": "신규 등록 도메인", "max_age_days": 30},
@@ -16,7 +21,6 @@
     "ip_host":                {"tier": "strong", "points": 35, "label": "IP 주소로 된 URL"},
     "brand_form_mismatch":    {"tier": "strong", "points": 40, "label": "브랜드와 도메인이 다른 입력 폼"},
     "ai_impersonation":       {"tier": "strong", "points": 40, "label": "AI 판단: 사칭 페이지"},
-    "ai_context_mismatch":    {"tier": "strong", "points": 40, "label": "AI 판단: 안내문과 페이지 목적 불일치"},
     "download":               {"tier": "strong", "points": 40, "label": "실행·설치 파일 다운로드로 연결"},
 
     "http":                   {"tier": "weak", "points": 8,  "label": "암호화되지 않은 연결(http)"},
@@ -33,7 +37,7 @@
     "qr_sticker":             {"tier": "weak", "points": 15, "label": "QR이 덧붙인 스티커로 보임"},
     "ai_brand_claim":         {"tier": "weak", "points": 10, "label": "AI 판단: 공식 도메인이 아닌 곳에서 브랜드 표방"},
     "ai_brand_mismatch":      {"tier": "strong", "points": 35, "label": "AI 판단: 운영 주체가 아닌 도메인에서 브랜드 표방"},
-    "ai_cross_finding":       {"tier": "weak", "points": 0,  "label": "AI 교차 분석: 안내문과 페이지의 추가 어긋남", "_설명": "점수는 settings.cross_check 에서 정함(심각도별 합계, 상한). display_only 면 신호 자체가 없음"},
+    "ai_cross_finding":       {"tier": "weak", "points": 0,  "label": "AI 검사(자율 영역): 추가로 발견한 의심 정황", "_설명": "점수는 settings.cross_check 에서 정함(심각도 등급 환산 합계, 영역 상한 max_points)"},
     "hosting_platform":       {"tier": "weak", "points": 10,  "label": "무료 호스팅·웹빌더 주소"},
 
     "trusted_site":           {"tier": "safe", "points": 40, "label": "신뢰 사이트 목록에 포함"},
@@ -43,16 +47,13 @@
   },
   "_overlaps_설명": "같은 사실을 서로 다른 방법(규칙·AI)으로 잡는 신호 묶음. 함께 걸리면 점수가 가장 큰 하나만 반영하고 나머지는 0점(근거로는 표시).",
   "overlaps": [
-    {"id": "impersonation", "signals": ["ai_impersonation", "ai_brand_mismatch", "brand_form_mismatch"],
-     "note": "규칙과 AI가 같은 사칭을 함께 확인해 점수는 한 번만 반영"}
+    {"id": "impersonation", "signals": ["brand_form_mismatch", "ai_impersonation", "ai_brand_mismatch"],
+     "note": "규칙과 AI가 같은 사칭을 함께 확인(신뢰도 높음), 점수는 한 번만 반영"}
   ],
   "combos": [
     {"id": "http_sensitive_form", "when": ["http", "sensitive_form"], "tier": "strong", "points": 35,
      "label": "암호화되지 않은 연결에서 민감 정보 입력",
      "detail": "암호화되지 않은 연결(http)에서 비밀번호·결제 정보 등을 입력받음"},
-    {"id": "sticker_context_mismatch", "when": ["qr_sticker", "ai_context_mismatch"], "tier": "strong", "points": 20,
-     "label": "덧붙인 QR이 안내문과 다른 페이지로 연결",
-     "detail": "QR이 덧붙인 스티커로 보이고, 연결된 페이지가 안내문의 목적과 다름"},
     {"id": "new_domain_brand", "when": ["new_domain", "brand_lookalike"], "tier": "strong", "points": 35,
      "label": "신규 도메인 + 브랜드 유사",
      "detail": "최근 만들어진 도메인이 유명 브랜드와 비슷함"},

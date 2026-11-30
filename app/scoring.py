@@ -1,11 +1,13 @@
 """피싱 점수 계산 (요구사항 4-1 ~ 4-4).
 
-- 확정 신호: 점수와 상관없이 '위험'
+- 확정 신호(킬 스위치): 점수와 상관없이 '위험' (피싱 DB 등재, 안내문과 페이지 목적 강한 불일치)
 - 강한 신호: 높은 배점
 - 약한 신호: 낮은 배점, 합계 상한(weak_cap). 약한 신호만으로는 최대 '경고'
 - 안전 신호: 감점. 확정 신호는 상쇄하지 못함
 - 조합 규칙: 함께 나타나면 위험한 신호 조합에 추가 점수
 - 중복 묶음(overlaps): 같은 사실을 규칙·AI가 함께 잡으면 점수가 큰 하나만 반영
+- AI 상한(ai_cap): AI 판단 신호(ai_signals)의 합계는 ai_cap 점까지만 반영. AI는 보조 도구라 단독으로는 최대 '경고'
+- 총점은 max_score(100점)에서 자른다
 배점·임계값·조합 규칙은 모두 config/scoring.json 에서 읽는다.
 """
 from . import config
@@ -38,11 +40,16 @@ def score(signals: list[dict]) -> dict:
                    {**s, "points": 0, "detail": f"{s['detail']} ({group['note']})"} for s in signals]
 
     by_tier = {t: [s for s in signals if s["tier"] == t] for t in ("confirmed", "strong", "weak", "safe")}
-    strong = sum(s["points"] for s in by_tier["strong"])
-    weak_raw = sum(s["points"] for s in by_tier["weak"])
+    # AI 판단 신호는 따로 모아 ai_cap 까지만 반영한다. 규칙 신호는 기존 방식 그대로(강한 신호 합산, 약한 신호는 weak_cap).
+    ai_ids = set(cfg.get("ai_signals", []))
+    is_ai = lambda s: s["id"] in ai_ids  # noqa: E731
+    strong = sum(s["points"] for s in by_tier["strong"] if not is_ai(s))
+    weak_raw = sum(s["points"] for s in by_tier["weak"] if not is_ai(s))
     weak = min(weak_raw, cfg["weak_cap"])
+    ai_raw = sum(s["points"] for s in by_tier["strong"] + by_tier["weak"] if is_ai(s))
+    ai = min(ai_raw, cfg.get("ai_cap", ai_raw))
     safe = sum(s["points"] for s in by_tier["safe"])
-    total = max(0, strong + weak - safe)
+    total = min(max(0, strong + weak + ai - safe), cfg.get("max_score", 100))
 
     th = cfg["thresholds"]
     if by_tier["confirmed"]:
@@ -63,6 +70,7 @@ def score(signals: list[dict]) -> dict:
         "verdict": verdict,
         "score": total,
         "breakdown": {"strong": strong, "weak": weak, "weak_raw": weak_raw, "weak_cap": cfg["weak_cap"],
+                      "ai": ai, "ai_raw": ai_raw, "ai_cap": cfg.get("ai_cap"),
                       "safe": safe, "thresholds": th},
         "risk_reasons": risk,
         "safe_reasons": sorted(by_tier["safe"], key=lambda s: -s["points"]),

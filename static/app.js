@@ -91,8 +91,11 @@ async function handleFile(file) {
   }
 }
 
+// 웹 주소가 아닌 QR(앱 실행·문자·Wi-Fi 등)은 검사 대상 밖이다. (서버 app/urls.py 의 NOT_WEB_MESSAGE 와 같은 문구)
+const NOT_WEB = "웹사이트 주소가 아닌 QR입니다(앱 실행·문자·Wi-Fi 등). 이 서비스의 검사 대상이 아니니, 출처를 모르면 열지 마세요.";
+
 function pickCode(code, imageId) {
-  if (!code.is_url) return setMsg(`QR 내용이 웹 주소가 아닙니다: ${code.text}`);
+  if (!code.is_url) return setMsg(`${NOT_WEB} (QR 내용: ${code.text})`);
   $("code-choices").hidden = true;
   analyze(code.text, imageId);
 }
@@ -160,7 +163,7 @@ function scanLoop() {
 async function onCameraCode(text, canvas) {
   scanning = false;
   if (!/^https?:\/\//i.test(text.trim())) {
-    setMsg(`QR 내용이 웹 주소가 아닙니다: ${text}`);
+    setMsg(`${NOT_WEB} (QR 내용: ${text})`);
     scanning = true;
     setTimeout(() => requestAnimationFrame(scanLoop), 1500);
     return;
@@ -204,7 +207,7 @@ function checkDetail(c) {
     const kind = i.tier === "safe" ? "안전 근거" : i.tier === "weak" ? "저위험 근거"
       : i.source === "조합 규칙" ? "복합 위험 근거" : "고위험 근거";
     const pts = i.type === "notice" ? " · 점수와 별개인 주의사항"
-      : i.tier === "confirmed" ? " · 피싱 DB 등재 (점수와 관계없이 위험)"
+      : i.tier === "confirmed" ? " · 점수와 관계없이 위험"
       : i.points ? ` · ${i.tier === "safe" ? "−" : "+"}${i.points}점 (${kind})` : "";
     return `<li><p>${esc(i.detail)}</p><p class="muted small">출처: ${esc(i.source)}${pts}</p></li>`;
   }).join("");
@@ -266,7 +269,6 @@ function renderContext(d) {
     $("ctx-page").textContent = "-";
     $("ctx-result").innerHTML = "";
     $("ctx-text-box").hidden = true;
-    $("cross-box").hidden = true;
     return;
   }
   $("ctx-notice").textContent = c.notice_purpose || ({ no_context: "사진 없음" }[c.status] || "읽지 못함");
@@ -292,20 +294,22 @@ function renderContext(d) {
   $("ctx-result").innerHTML = html;
   $("ctx-text-box").hidden = !c.notice;
   $("ctx-text").textContent = c.notice ? c.notice.text : "";
-  renderCross(d.cross_check);
 }
 
-// ---------- AI 교차 분석 (2차): 규칙 밖 추가 어긋남 ----------
+// ---------- AI 검사 자율 영역: AI가 규칙 결과를 모르는 채로 독립 재검사해 찾은 점 ----------
 function renderCross(x) {
   const box = $("cross-box");
   box.hidden = !x || x.status === "skipped";
   if (box.hidden) return;
+  $("cross-note").textContent = x.with_notice
+    ? "AI가 안내문 사진과 페이지를 함께 보고, 규칙 결과를 모르는 채로 다시 검사했습니다."
+    : "AI가 페이지를 보고, 규칙 결과를 모르는 채로 다시 검사했습니다.";
   const sevCls = { 높음: "danger", 중간: "caution", 낮음: "info" };
   let html = "";
   if (x.status !== "ok") {
     html = `<p class="muted small">${esc(x.message)}</p>`;
   } else if (!x.findings.length) {
-    html = `<p class="ctx-line"><span class="badge safe">없음</span> 추가로 발견한 문제가 없습니다.</p>`;
+    html = `<p class="ctx-line"><span class="badge safe">없음</span> AI가 발견한 문제가 없습니다.</p>`;
   } else {
     html = x.findings.map((f) => `<div class="cross-item">
         <p class="ctx-line"><span class="badge ${sevCls[f.severity] || "info"}">${esc(f.severity)}</span>
@@ -313,7 +317,7 @@ function renderCross(x) {
         ${f.notice_evidence ? `<p class="small"><span class="k">안내문</span> “${esc(f.notice_evidence)}”</p>` : ""}
         ${f.page_evidence ? `<p class="small"><span class="k">페이지</span> “${esc(f.page_evidence)}”</p>` : ""}
       </div>`).join("");
-    html += `<p class="muted small">${x.signal ? `위험 점수에 ${x.signal.points}점 반영` : "위험 점수에는 반영하지 않음 (참고용)"}</p>`;
+    html += `<p class="muted small">${x.signal ? `자율 영역 점수 ${x.signal.points}점 (영역 상한 ${x.max_points}점)` : "점수 없음"}</p>`;
   }
   if (x.dropped) html += `<p class="muted small">근거 문장을 원문에서 찾지 못한 ${x.dropped}건은 제외했습니다.</p>`;
   $("cross-body").innerHTML = html;
@@ -370,13 +374,15 @@ function renderResult(d) {
   }
   if (d.screenshot) html += `<img class="thumb" src="${esc(d.screenshot)}" alt="접속 페이지 미리보기">`;
   $("ai-body").innerHTML = html;
+  $("ai-agree").textContent = d.ai_agreement ? d.ai_agreement.label : "";
+  renderCross(d.cross_check);
 
   // 점수·검사 정보 (점수는 상세보기에서만 표시)
   const b = d.breakdown;
   const ck = d.checks;
   $("detail-body").innerHTML = `<div class="kv">
-    <div><span class="k">피싱 점수</span><span class="v">${d.score}점 (판정 기준: 경고 ${b.thresholds.caution}점 이상, 위험 ${b.thresholds.danger}점 이상 / 위험도 표시 상한 100점 적용)</span></div>
-    <div><span class="k">점수 구성</span><span class="v">고위험 근거 +${b.strong}점, 저위험 근거 +${b.weak}점 (합계 ${b.weak_raw}점, 반영 상한 ${b.weak_cap}점), 안전 근거 −${b.safe}점</span></div>
+    <div><span class="k">피싱 점수</span><span class="v">${d.score}점 (판정 기준: 경고 ${b.thresholds.caution}점 이상, 위험 ${b.thresholds.danger}점 이상 / 최대 100점)</span></div>
+    <div><span class="k">점수 구성</span><span class="v">고위험 근거 +${b.strong}점, 저위험 근거 +${b.weak}점 (합계 ${b.weak_raw}점, 반영 상한 ${b.weak_cap}점), AI 검사 +${b.ai}점 (합계 ${b.ai_raw}점, 반영 상한 ${b.ai_cap}점), 안전 근거 −${b.safe}점</span></div>
     <div><span class="k">접속 결과</span><span class="v">${esc(ck.fetch)}</span></div>
     <div><span class="k">도메인 생성일</span><span class="v">${esc(ck.domain_created)}</span></div>
     <div><span class="k">인증서</span><span class="v">${esc(ck.cert)}</span></div>

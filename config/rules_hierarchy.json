@@ -27,7 +27,7 @@
         {
           "id": "ai_analysis",
           "kind": "risk",
-          "short": "AI 분석",
+          "short": "AI 검사",
           "icon": "ai",
           "title": "사칭 페이지·안내문과 다른 QR 주의 (AI 판별)",
           "one_liner": "AI 분석에서 의심스러운 점이 발견되었습니다.",
@@ -42,19 +42,21 @@
                "one_liner": "유명 서비스를 내세우지만 운영 주체의 사이트가 아닙니다.",
                "actions": {"danger": "아이디·비밀번호·카드번호를 입력하지 마세요.", "caution": "공식 앱으로 접속하세요."}}
             ]},
+            {"name": "자율 영역", "checks": [
+              {"id": "cross_check", "name": "AI 독립 재검사 (AI가 스스로 찾은 의심 정황)", "signals": ["ai_cross_finding"],
+               "requires": "cross_check", "ok": "AI가 발견한 문제 없음",
+               "one_liner": "AI가 페이지에서 의심스러운 점을 발견했습니다.",
+               "actions": {"danger": "접속하지 말고, 개인정보를 입력하지 마세요.", "caution": "공식 앱이나 안내문의 기관을 통해 확인하세요.",
+                           "safe": "의심스러운 내용이 보이면 개인정보를 입력하지 마세요."}}
+            ]},
             {"name": "QR 안내문 비교", "checks": [
               {"id": "context", "name": "QR 안내 목적과 페이지 목적 일치 여부",
-               "signals": ["ai_context_mismatch", "ai_context_unclear", "sticker_context_mismatch"],
+               "signals": ["ai_context_mismatch", "ai_context_unclear"],
                "requires": "context", "ok": "QR 안내 목적과 페이지 목적 일치",
                "one_liner": "QR 안내문의 목적과 실제 페이지의 목적이 다릅니다.",
                "actions": {"danger": "덧붙인 스티커인지 살펴보고, 안내문의 기관에 직접 문의하세요.",
                            "caution": "안내문의 기관에 직접 확인하세요.",
                            "safe": "안내문과 다른 정보를 요구하면 입력하지 마세요."}},
-              {"id": "cross_check", "name": "AI 교차 분석 (규칙 밖 추가 어긋남)", "signals": ["ai_cross_finding"],
-               "requires": "cross_check", "ok": "추가로 발견한 문제 없음",
-               "one_liner": "QR 안내문과 실제 페이지의 내용이 서로 어긋납니다.",
-               "actions": {"danger": "안내문의 기관에 직접 문의하세요.", "caution": "안내문의 기관에 직접 확인하세요.",
-                           "safe": "안내문과 다른 내용(금액·연락처 등)이 보이면 입력하지 마세요."}},
               {"id": "qr_sticker", "name": "덧붙인 QR 스티커", "signals": ["qr_sticker"],
                "requires": "notice", "ok": "덧붙인 스티커 흔적 없음",
                "one_liner": "QR코드가 원래 인쇄된 것이 아니라 덧붙인 스티커로 보입니다.",

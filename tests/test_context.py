@@ -70,7 +70,8 @@ def test_jev_input_uses_ai_page_summary(fake_ai):
 def test_jev_failure_falls_back_to_gemini(fake_ai):
     fake_ai["jev_error"] = True
     r = context.analyze_context("img1", page={"title": "이벤트", "text": "경품 응모"})
-    assert r["engine"] == "Gemini" and ids(r) == ["ai_context_mismatch"]
+    # 확률이 없는 대체 판정이라 킬 스위치(ai_context_mismatch)가 아니라 약한 신호로만 반영
+    assert r["engine"] == "Gemini" and ids(r) == ["ai_context_unclear"] and r["message"] == "안내문 목적과 페이지 목적이 다름"
     fake_ai["gemini"] = "일치"
     assert ids(context.analyze_context("img1", page={"title": "주차 정산", "text": "요금 결제"})) == []
 
@@ -95,7 +96,7 @@ def test_gemini_read_failure_falls_back_to_jev_image(fake_ai, monkeypatch):
     monkeypatch.setattr(jev, "ask", fake_ask)
     r = context.analyze_context("img1", page={"title": "이벤트", "text": "경품 응모"})
     assert r["status"] == "ok" and r["engine"] == "Jev (사진 직접)"
-    assert ids(r) == ["ai_context_mismatch", "qr_sticker"]
+    assert ids(r) == ["ai_context_unclear", "qr_sticker"]  # 대체 수단이라 킬 스위치는 발동하지 않음
     ref = seen["state"]["QR 안내문 사진"]
     assert seen["images"] == {ref: b"jpeg-bytes"} and set(seen["questions"]) == {"match", "sticker"}
 
@@ -111,23 +112,25 @@ def test_error_page_is_not_compared(fake_ai):
     assert [s["id"] for s in c["signals"]] == ["qr_sticker"]
 
 
-def test_sticker_and_mismatch_combo_scores_danger():
+def test_strong_context_mismatch_is_kill_switch():
+    """안내문과 목적 강한 불일치는 킬 스위치: 다른 신호가 없고 안전 근거가 있어도 '위험'. (11/27 확정)"""
     from app.scoring import make_signal
-    r = score([make_signal("hosting_platform", ""), make_signal("valid_cert", ""),
-               make_signal("ai_context_mismatch", ""), make_signal("qr_sticker", "")])
-    assert "sticker_context_mismatch" in [x["id"] for x in r["risk_reasons"]]
-    assert r["verdict"] == "danger"
+    r = score([make_signal("trusted_site", ""), make_signal("valid_cert", ""), make_signal("ai_context_mismatch", "")])
+    assert r["verdict"] == "danger" and r["score"] == 0
+    # 약한 불일치·스티커는 점수로만 반영 (AI 상한 안)
+    r = score([make_signal("ai_context_unclear", ""), make_signal("qr_sticker", "")])
+    assert r["verdict"] == "safe" and r["score"] == 10 + 15
 
 
 def test_demo_case_url_safe_but_context_catches(fake_ai):
     """시연 사례: 무료 호스팅의 평범한 이벤트 페이지. URL·페이지 검사만으로는 '안전(정황 미약)',
-    주차요금 안내문 사진과 함께 보내면 맥락 불일치로 '경고'."""
+    주차요금 안내문 사진과 함께 보내면 맥락 강한 불일치(킬 스위치)로 '위험'."""
     snap = fake_snapshot("https://qr-demo.onrender.com/demo-site/event", EVENT_HTML, created="2024-01-01T00:00:00Z")
     snap["cert"] = {"checked": True, "valid": True, "kind": None, "error": None}
     plain = analyze(snap, use_ai=False)
     assert plain["verdict"] == "safe" and plain["safe_level"] == "minor"
     with_ctx = analyze(snap, use_ai=False, context_image_id="img1")
-    assert with_ctx["verdict"] == "caution" and with_ctx["top_rule"]["id"] == "ai_analysis"
+    assert with_ctx["verdict"] == "danger" and with_ctx["top_rule"]["id"] == "ai_analysis"
     assert "목적이 다릅니다" in with_ctx["one_liner"]
     checks = {k["id"]: k for c in with_ctx["report"] for s in c["sections"] for k in s["checks"]}
     assert checks["context"]["status"] == "danger" and checks["qr_sticker"]["status"] == "safe"
@@ -182,12 +185,14 @@ def test_qr_only_photo_skips_context(fake_ai, monkeypatch):
 
 
 def test_simple_qr_leaves_context_results_blank(fake_ai, monkeypatch):
-    """단순 QR(60% 이상)이면 안내문 관련 검사(목적 비교·교차 분석·스티커)는 '-'로 비워 두고, 실패로 보지 않는다."""
+    """단순 QR(60% 이상)이면 안내문 관련 검사(목적 비교·스티커)는 '-'로 비워 두고, 실패로 보지 않는다.
+    AI 검사 자율 영역은 안내문이 없어도 페이지를 검사하므로 비우지 않는다. (여기서는 AI를 꺼서 '해당 없음')"""
     monkeypatch.setattr(context, "load_meta", lambda image_id: {"qr_ratio": 0.8})
     snap = fake_snapshot("https://qr-demo.onrender.com/demo-site/event", EVENT_HTML, created="2024-01-01T00:00:00Z")
     r = analyze(snap, use_ai=False, context_image_id="img1")
     checks = {k["id"]: k for c in r["report"] for s in c["sections"] for k in s["checks"]}
-    assert [checks[k]["status"] for k in ("context", "cross_check", "qr_sticker")] == ["blank"] * 3
+    assert [checks[k]["status"] for k in ("context", "qr_sticker")] == ["blank"] * 2
+    assert checks["cross_check"]["status"] == "na"
     assert not any("안내문" in f for f in r["failures"])
 
 

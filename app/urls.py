@@ -9,6 +9,16 @@ import tldextract
 _extract = tldextract.TLDExtract(include_psl_private_domains=True)
 
 
+# 웹 주소가 아닌 QR(앱 실행·문자·Wi-Fi 등)은 검사 대상 밖이다. '검사 실패'로 읽히지 않게 안내한다.
+# 화면(static/app.js 의 NOT_WEB)에도 같은 문구가 있다.
+NOT_WEB_MESSAGE = ("웹사이트 주소가 아닌 QR입니다(앱 실행·문자·Wi-Fi 등). "
+                   "이 서비스의 검사 대상이 아니니, 출처를 모르면 열지 마세요.")
+
+
+NOT_WEB_PREFIXES = {"tel", "sms", "smsto", "mms", "mmsto", "mailto", "wifi", "geo", "market", "intent", "begin",
+                    "matmsg", "mecard", "bitcoin"}
+
+
 class InvalidUrl(ValueError):
     pass
 
@@ -18,11 +28,14 @@ def normalize_input(raw: str) -> str:
     text = (raw or "").strip()
     if not text:
         raise InvalidUrl("URL이 비어 있습니다.")
+    # '://' 없이 쓰는 비웹 QR 형식(전화·문자·Wi-Fi·연락처 등)을 https 주소로 오해하지 않게 먼저 거른다.
+    if text.split(":", 1)[0].lower() in NOT_WEB_PREFIXES and ":" in text:
+        raise InvalidUrl(NOT_WEB_MESSAGE)
     if "://" not in text:
         text = "https://" + text
     parts = urlsplit(text)
     if parts.scheme.lower() not in ("http", "https"):
-        raise InvalidUrl("http 또는 https 주소만 분석할 수 있습니다.")
+        raise InvalidUrl(NOT_WEB_MESSAGE)
     if not parts.hostname:
         raise InvalidUrl("올바른 URL 형식이 아닙니다.")
     return text

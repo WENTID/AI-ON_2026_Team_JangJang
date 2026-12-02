@@ -68,22 +68,35 @@ main { max-width: 480px; margin: 0 auto; padding: 8px 20px 40px; }
 .btn.ghost:hover { background: #d5dff7; }
 .go-note { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 10px; font-weight: 700; color: var(--safe); }
 .link-btn { border: 0; background: none; padding: 4px 6px; font: inherit; font-weight: 600; color: var(--muted); text-decoration: underline; cursor: pointer; }
-/* 위험 페이지 이동 확인창: 화면을 어둡게 덮고 가운데에 띄운다 (도움말 버튼보다 위) */
-.modal-back { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 20px; background: rgba(15,23,42,.55); animation: fade .2s ease; }
-.modal { width: min(360px, 100%); padding: 26px 22px 20px; border-radius: 24px; background: #fff; text-align: center; word-break: keep-all;
-  box-shadow: 0 12px 40px rgba(25,31,40,.28); animation: pop .35s cubic-bezier(.2,.9,.3,1.2); }
-.modal-icon { width: 64px; height: 64px; margin: 0 auto 14px; border-radius: 50%; display: grid; place-items: center; background: var(--danger-bg); color: var(--danger); }
-.modal-icon svg { width: 34px; height: 34px; }
-.modal h2 { margin: 0 0 8px; font-size: 1.3rem; color: var(--danger); }
-.modal p { margin: 0; color: var(--navy-2); }
-.modal-url { margin-top: 12px !important; padding: 10px 12px; border-radius: 12px; background: var(--box-soft); color: var(--muted) !important; text-align: left;
+/* 위험 페이지 이동 확인창: 밝은 결과 화면과 확실히 구분되게 검은 바탕 + 빨간 테두리 + 경고 띠로 만든다 (도움말 버튼보다 위) */
+.modal-back { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 18px; background: rgba(40,4,8,.88); animation: fade .2s ease; }
+.modal { width: min(380px, 100%); border: 2px solid var(--danger); border-radius: 18px; overflow: hidden; background: #0b0b0f; color: #fff; text-align: left; word-break: keep-all;
+  box-shadow: 0 0 0 6px rgba(229,72,77,.22), 0 18px 60px rgba(0,0,0,.6); animation: shake .45s ease; }
+.modal-tape { height: 16px; background: repeating-linear-gradient(-45deg, var(--danger) 0 14px, #0b0b0f 14px 28px); }
+.modal-body { padding: 20px 20px 16px; }
+.modal-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.modal-icon { width: 52px; height: 52px; flex: none; border-radius: 12px; display: grid; place-items: center; background: var(--danger); color: #fff; animation: pulse 1.2s ease-in-out infinite; }
+.modal-icon svg { width: 32px; height: 32px; }
+.modal-tag { padding: 4px 10px; border: 1.5px solid var(--danger); border-radius: 6px; color: #ff8a8e; font-size: .82rem; font-weight: 800; letter-spacing: .08em; }
+.modal h2 { margin: 0 0 8px; font-size: 1.45rem; line-height: 1.3; color: #fff; }
+.modal p { margin: 0; color: #d6d8de; }
+.modal p b { color: #ff8a8e; }
+.modal-donts { margin: 14px 0 0; padding: 12px 14px; list-style: none; border-left: 3px solid var(--danger); background: rgba(229,72,77,.12); border-radius: 0 10px 10px 0; }
+.modal-donts li { position: relative; padding-left: 22px; font-size: .95rem; font-weight: 600; color: #fff; }
+.modal-donts li + li { margin-top: 4px; }
+.modal-donts li::before { content: "✕"; position: absolute; left: 0; color: #ff6b70; font-weight: 800; }
+.modal-url { margin-top: 12px !important; padding: 9px 12px; border: 1px dashed #5b2a2d; border-radius: 8px; background: #17090b; color: #ff8a8e !important;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.modal-btns { display: flex; flex-direction: column; gap: 6px; margin-top: 18px; }
-.modal-btns .btn { width: 100%; padding: 15px; }
-.btn.danger-text { background: none; color: var(--danger); font-weight: 600; padding: 10px; }
-.btn.danger-text:hover { background: var(--danger-bg); }
+.modal-btns { display: flex; flex-direction: column; gap: 4px; margin-top: 18px; }
+.modal-btns .btn { width: 100%; }
+.btn.modal-no { padding: 16px; background: #fff; color: #0b0b0f; font-size: 1.05rem; }
+.btn.modal-no:hover { background: #e8e8ec; }
+.btn.modal-yes { padding: 10px; background: none; color: #9a9ca6; font-size: .88rem; font-weight: 500; text-decoration: underline; }
+.btn.modal-yes:hover { color: #ff8a8e; }
 @keyframes fade { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .modal-back, .modal { animation: none; } }
+@keyframes shake { 0% { transform: scale(.94); opacity: 0; } 30% { transform: translateX(-7px); opacity: 1; } 50% { transform: translateX(6px); } 70% { transform: translateX(-4px); } 85% { transform: translateX(2px); } }
+@keyframes pulse { 50% { box-shadow: 0 0 0 7px rgba(229,72,77,.3); } }
+@media (prefers-reduced-motion: reduce) { .modal-back, .modal, .modal-icon { animation: none; } }
 body.on-result.counting .help-fab { bottom: 140px; }  /* 자동 이동 안내 줄만큼 도움말 버튼을 더 올린다 */
 
 /* 카메라: 첫 화면 대부분을 차지 (상단바·보조 메뉴 자리만 남김) */

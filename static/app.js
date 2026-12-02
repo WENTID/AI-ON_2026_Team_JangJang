@@ -570,10 +570,10 @@ function renderResult(d) {
 }
 
 // ---------- 페이지로 이동 (리다이렉트) ----------
-// 안전: 3초 뒤 자동 이동(취소 가능). 경고·위험·확인 권장·검사 일부 실패: '이동' 버튼을 눌러야만 이동.
+// 안전(확인 권장 포함): 5초 뒤 자동 이동(취소 가능). 경고·위험·검사 일부 실패: '이동' 버튼을 눌러야만 이동.
 // 자동 이동은 같은 탭에서 한다(버튼을 누르지 않고 새 탭을 열면 브라우저가 팝업으로 막는다). 버튼 이동은 새 탭으로 연다.
 const SAVE_KEY = "qr-last-result";  // 마지막 결과 보관: 페이지에 다녀와도 첫 화면이 아니라 결과 화면이 나오게 한다
-const AUTO_GO_SECONDS = 3;
+const AUTO_GO_SECONDS = 5;  // 판정 결과를 읽을 시간을 준다
 let goTimer = null;
 
 // 이동할 주소: QR에 담긴 원래 주소(없으면 최종 도착 주소). http/https 가 아니면 이동하지 않는다.
@@ -583,8 +583,8 @@ function goUrl(d) {
   }
   return null;
 }
-// 자동 이동 조건: 안전 판정이고, '확인 권장' 단계가 아니고, 하지 못한 검사가 하나도 없을 때만
-const canAutoGo = (d) => d.verdict === "safe" && d.safe_level !== "check" && !(d.failures || []).length;
+// 자동 이동 조건: 안전 판정(확인 권장 단계 포함)이고, 하지 못한 검사가 하나도 없을 때만
+const canAutoGo = (d) => d.verdict === "safe" && !(d.failures || []).length;
 
 function saveResult(d) {
   // sessionStorage: 탭을 닫으면 지워지는 브라우저 임시 저장소. 용량이 넘치면 미리보기 사진을 빼고 다시 넣는다.
@@ -645,11 +645,13 @@ $("go").addEventListener("click", () => {
 const openPage = (url) => window.open(url, "_blank", "noopener,noreferrer");
 
 // 위험 페이지 이동 확인창 (앱 안 팝업). 기본 선택은 '이동하지 않기'이고, 바깥을 누르거나 Esc 를 눌러도 닫힌다.
+// 결과 화면의 동그란 X 아이콘과 겹치지 않게, 확인창은 세모 경고 표지를 쓴다.
+const WARN_ICON = '<svg viewBox="0 0 24 24"><path d="M12 3.5 2.5 20h19L12 3.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v4.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.2" r="1.2" fill="currentColor"/></svg>';
 let goModalUrl = null;
 function setGoModal(open, url = null) {
   goModalUrl = open ? url : null;
   if (open) {
-    $("go-modal-icon").innerHTML = ICONS.danger;
+    $("go-modal-icon").innerHTML = WARN_ICON;
     $("go-modal-url").textContent = url;
   }
   $("go-modal").hidden = !open;

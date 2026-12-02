@@ -3,7 +3,7 @@ const $ = (id) => document.getElementById(id);
 const views = ["input-view", "loading-view", "result-view"];
 const show = (id) => {
   views.forEach((v) => ($(v).hidden = v !== id));
-  // 결과 화면에는 아래에 붙는 '다른 QR 검사하기' 버튼이 있으므로, 도움말 버튼이 가리지 않게 위로 올린다.
+  // 결과 화면에는 아래에 붙는 버튼 영역(다른 QR 검사 / 페이지로 이동)이 있으므로, 도움말 버튼이 가리지 않게 위로 올린다.
   document.body.classList.toggle("on-result", id === "result-view");
 };
 
@@ -97,7 +97,9 @@ async function analyze(url, imageId = null) {
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || "분석에 실패했습니다.");
     renderResult(data);
+    saveResult(data);
     show("result-view");
+    setupGo(data, { auto: true });
   } catch (e) {
     show("input-view");
     setMsg(e.message);
@@ -567,7 +569,82 @@ function renderResult(d) {
   <ol class="chain mono small">${d.redirects.map((h) => `<li>${esc(h.url)} <span class="muted">(${h.status})</span></li>`).join("")}</ol>`;
 }
 
+// ---------- 페이지로 이동 (리다이렉트) ----------
+// 안전: 3초 뒤 자동 이동(취소 가능). 경고·위험·확인 권장·검사 일부 실패: '이동' 버튼을 눌러야만 이동.
+// 자동 이동은 같은 탭에서 한다(버튼을 누르지 않고 새 탭을 열면 브라우저가 팝업으로 막는다). 버튼 이동은 새 탭으로 연다.
+const SAVE_KEY = "qr-last-result";  // 마지막 결과 보관: 페이지에 다녀와도 첫 화면이 아니라 결과 화면이 나오게 한다
+const AUTO_GO_SECONDS = 3;
+let goTimer = null;
+
+// 이동할 주소: QR에 담긴 원래 주소(없으면 최종 도착 주소). http/https 가 아니면 이동하지 않는다.
+function goUrl(d) {
+  for (const u of [d.input_url, d.final_url]) {
+    try { if (/^https?:$/.test(new URL(u).protocol)) return u; } catch (e) { /* 주소 형식이 아니면 다음 후보 */ }
+  }
+  return null;
+}
+// 자동 이동 조건: 안전 판정이고, '확인 권장' 단계가 아니고, 하지 못한 검사가 하나도 없을 때만
+const canAutoGo = (d) => d.verdict === "safe" && d.safe_level !== "check" && !(d.failures || []).length;
+
+function saveResult(d) {
+  // sessionStorage: 탭을 닫으면 지워지는 브라우저 임시 저장소. 용량이 넘치면 미리보기 사진을 빼고 다시 넣는다.
+  try { sessionStorage.setItem(SAVE_KEY, JSON.stringify(d)); }
+  catch (e) {
+    try { sessionStorage.setItem(SAVE_KEY, JSON.stringify({ ...d, screenshot: null })); } catch (e2) { /* 저장 못 해도 화면은 그대로 동작 */ }
+  }
+}
+function loadSaved() {
+  try { return JSON.parse(sessionStorage.getItem(SAVE_KEY)); } catch (e) { return null; }
+}
+function clearSaved() {
+  try { sessionStorage.removeItem(SAVE_KEY); } catch (e) { /* 무시 */ }
+}
+
+function cancelAutoGo() {
+  clearInterval(goTimer);
+  goTimer = null;
+  $("go-note").hidden = true;
+  document.body.classList.remove("counting");
+}
+function startAutoGo(url) {
+  let left = AUTO_GO_SECONDS;
+  const tick = () => ($("go-count").textContent = `${left}초 뒤 페이지로 이동해요`);
+  tick();
+  $("go-note").hidden = false;
+  document.body.classList.add("counting");
+  goTimer = setInterval(() => {
+    left -= 1;
+    if (left > 0) return tick();
+    cancelAutoGo();
+    location.href = url;
+  }, 1000);
+}
+// 결과에 맞춰 하단 버튼을 정한다. auto: 방금 분석한 결과일 때만 true (다녀와서 다시 그릴 때는 자동 이동하지 않는다)
+function setupGo(d, { auto }) {
+  cancelAutoGo();
+  const url = goUrl(d);
+  const safe = canAutoGo(d);
+  $("go").hidden = !url;
+  $("go").textContent = d.verdict === "safe" ? "페이지로 이동" : "그래도 이동하기";
+  // 안전이면 '이동'을, 그 밖에는 '다른 QR 검사'를 눈에 띄는 버튼으로 둔다.
+  $("go").className = `btn ${safe ? "primary" : "ghost"}`;
+  $("again").className = `btn ${safe && url ? "ghost" : "primary"}`;
+  if (url && safe && auto) startAutoGo(url);
+}
+
+$("go-cancel").addEventListener("click", cancelAutoGo);
+$("go").addEventListener("click", () => {
+  const url = lastResult && goUrl(lastResult);
+  if (!url) return;
+  cancelAutoGo();
+  if (lastResult.verdict === "danger"
+    && !confirm("위험으로 판정된 페이지예요.\n개인정보나 결제 정보를 입력하지 마세요.\n\n그래도 이동할까요?")) return;
+  window.open(url, "_blank", "noopener,noreferrer");  // noopener: 열린 페이지가 이 화면을 조작하지 못하게 한다
+});
+
 $("again").addEventListener("click", () => {
+  cancelAutoGo();
+  clearSaved();
   show("input-view");
   setMsg("");
   $("url-input").value = "";
@@ -581,6 +658,20 @@ fetch("/api/rules").then((r) => r.json()).then((d) => {
   $("tips-list").innerHTML = d.principles.map((t) => `<li>${esc(t)}</li>`).join("");
 }).catch(() => {});
 
-// 첫 화면에서 바로 카메라를 켠다.
+// 시작: 보관해 둔 결과가 있으면(페이지에 다녀온 경우) 결과 화면을 다시 보여 주고, 없으면 첫 화면에서 바로 카메라를 켠다.
 setCameraUI(false);
-startCamera({ auto: true });
+(function start() {
+  const saved = loadSaved();
+  if (saved) {
+    try {
+      renderResult(saved);
+      show("result-view");
+      setupGo(saved, { auto: false });
+      return;
+    } catch (e) {
+      clearSaved();  // 보관한 결과가 깨졌으면 버리고 첫 화면으로
+      show("input-view");
+    }
+  }
+  startCamera({ auto: true });
+})();

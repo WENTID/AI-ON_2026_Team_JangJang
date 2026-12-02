@@ -61,6 +61,14 @@ main { max-width: 480px; margin: 0 auto; padding: 8px 20px 40px; }
 .bottom-bar { position: sticky; bottom: 0; z-index: 5; margin: 6px -16px -16px; padding: 18px 16px 20px; border-radius: 0 0 24px 24px;
   background: linear-gradient(rgba(255,255,255,0), #fff 28%); }
 .bottom-bar .btn.wide { margin-top: 0; }
+/* 하단 버튼 두 개(다른 QR 검사 / 페이지로 이동)와 자동 이동 안내 줄 */
+.bar-row { display: flex; gap: 10px; }
+.bar-row .btn { flex: 1; padding: 17px 12px; }
+.btn.ghost { background: var(--primary-bg); color: var(--primary); }
+.btn.ghost:hover { background: #d5dff7; }
+.go-note { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 10px; font-weight: 700; color: var(--safe); }
+.link-btn { border: 0; background: none; padding: 4px 6px; font: inherit; font-weight: 600; color: var(--muted); text-decoration: underline; cursor: pointer; }
+body.on-result.counting .help-fab { bottom: 140px; }  /* 자동 이동 안내 줄만큼 도움말 버튼을 더 올린다 */
 
 /* 카메라: 첫 화면 대부분을 차지 (상단바·보조 메뉴 자리만 남김) */
 .camera { position: relative; height: calc(100svh - 56px - 100px - 170px); min-height: 320px; max-height: 760px; border-radius: var(--radius); background: #0a1226; overflow: hidden; color: #fff; display: grid; place-items: center; }

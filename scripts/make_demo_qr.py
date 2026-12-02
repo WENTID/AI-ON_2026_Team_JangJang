@@ -2,6 +2,7 @@
 
 - qr_safe.png    : 정상 사이트(naver.com) QR 1개
 - qr_phish.png   : Google Safe Browsing 공식 테스트용 피싱 주소 QR 1개 (실제 피해 없는 테스트 페이지)
+- qr_caution.png : '경고' 판정 확인용. 무해한 http 시험 사이트(httpforever.com) 주소에 약한 의심 신호(@, 긴 주소, 파라미터·인코딩 과다)를 겹친 것
 - qr_multi.png   : 위 두 QR이 한 이미지에 들어 있는 경우 (여러 QR 선택 기능 확인용)
 사용법:  python scripts/make_demo_qr.py
 """
@@ -13,6 +14,8 @@ import numpy as np
 OUT = Path(__file__).resolve().parent.parent / "demo"
 SAFE = "https://www.naver.com/"
 PHISH = "http://testsafebrowsing.appspot.com/s/phishing.html"
+CAUTION = ("http://event@httpforever.com/?a=1&b=2&c=3&d=4&e=5&f=6"
+           "&note=%EA%B0%80%EB%82%98%EB%8B%A4%EB%9D%BC%EB%A7%88%EB%B0%94%EC%82%AC%EC%95%84")
 
 
 def qr(text: str, scale: int = 8) -> np.ndarray:
@@ -36,10 +39,11 @@ def main() -> None:
     phish = poster(PHISH, "PARKING FEE - SCAN TO PAY")
     cv2.imwrite(str(OUT / "qr_safe.png"), safe)
     cv2.imwrite(str(OUT / "qr_phish.png"), phish)
+    cv2.imwrite(str(OUT / "qr_caution.png"), poster(CAUTION, "EVENT - SCAN TO JOIN"))
     h = max(safe.shape[0], phish.shape[0])
     pad = lambda im: cv2.copyMakeBorder(im, 0, h - im.shape[0], 0, 40, cv2.BORDER_CONSTANT, value=255)
     cv2.imwrite(str(OUT / "qr_multi.png"), np.hstack([pad(safe), pad(phish)]))
-    print(f"{OUT} 에 qr_safe.png, qr_phish.png, qr_multi.png 생성")
+    print(f"{OUT} 에 qr_safe.png, qr_phish.png, qr_caution.png, qr_multi.png 생성")
 
 
 if __name__ == "__main__":

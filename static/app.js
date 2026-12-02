@@ -666,6 +666,9 @@ $("go-modal-yes").addEventListener("click", () => {
 $("go-modal").addEventListener("click", (e) => { if (e.target === e.currentTarget) setGoModal(false); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("go-modal").hidden) setGoModal(false); });
 
+// 왼쪽 위 앱 아이콘: 홈(첫 화면)으로 간다. 보관한 결과를 지우지 않으면 새로 열린 화면이 결과 화면을 다시 그린다.
+document.querySelector(".brand").addEventListener("click", clearSaved);
+
 $("again").addEventListener("click", () => {
   cancelAutoGo();
   clearSaved();

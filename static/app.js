@@ -144,23 +144,29 @@ async function handleFile(file) {
     } else if (codes.length === 1) {
       pickCode(codes[0], image_id);
     } else {
-      $("code-list").innerHTML = "";
-      codes.forEach((c) => {
-        const li = document.createElement("li");
-        const btn = document.createElement("button");
-        btn.textContent = c.text;
-        btn.className = "mono";
-        btn.onclick = () => pickCode(c, image_id);
-        li.appendChild(btn);
-        $("code-list").appendChild(li);
-      });
-      $("code-choices").hidden = false;
+      showChoices(codes, image_id);
     }
   } catch (e) {
     setMsg(e.message);
   } finally {
     $("file").value = "";
   }
+}
+
+// QR이 여러 개일 때: 주소 목록을 보여 주고 검사할 것을 고르게 한다. (사진 올리기·카메라 공통)
+function showChoices(codes, imageId) {
+  $("code-list").innerHTML = "";
+  codes.forEach((c) => {
+    const li = document.createElement("li");
+    const btn = document.createElement("button");
+    btn.textContent = c.text;
+    btn.className = "mono";
+    btn.onclick = () => pickCode(c, imageId);
+    li.appendChild(btn);
+    $("code-list").appendChild(li);
+  });
+  $("code-choices").hidden = false;
+  $("code-choices").scrollIntoView({ block: "center" });
 }
 
 // 웹 주소가 아닌 QR(앱 실행·문자·Wi-Fi 등)은 검사 대상 밖이다. (서버 app/urls.py 의 NOT_WEB_MESSAGE 와 같은 문구)
@@ -189,6 +195,7 @@ function setCameraUI(on) {
 async function startCamera({ auto = false } = {}) {
   if (stream) return;
   setMsg("");
+  $("code-choices").hidden = true;
   if (!navigator.mediaDevices?.getUserMedia) {
     return setMsg("이 주소에서는 카메라를 쓸 수 없습니다. (https 또는 localhost 주소에서만 동작) 아래 '다른 방법으로 검사'를 이용하세요.");
   }
@@ -233,23 +240,38 @@ function scanLoop() {
   requestAnimationFrame(scanLoop);
 }
 
+const isWebUrl = (t) => /^https?:\/\//i.test(t);
+const seenNotWeb = new Set();  // 이미 안내한 '웹 주소가 아닌 QR'. 같은 QR을 계속 비추는 동안 사진을 반복해서 올리지 않는다.
+
+// 카메라(jsQR)는 화면에서 QR을 하나만 잡는다. 그 순간의 화면을 서버에 올려 QR을 모두 다시 읽고,
+// 2개 이상이면 목록에서 고르게 한다. 올린 화면(안내문 포함)은 맥락 분석에도 쓴다.
 async function onCameraCode(text, canvas) {
   scanning = false;
-  if (!/^https?:\/\//i.test(text.trim())) {
-    setMsg(`${NOT_WEB} (QR 내용: ${text})`);
-    scanning = true;
-    setTimeout(() => requestAnimationFrame(scanLoop), 1500);
-    return;
-  }
-  // QR을 인식한 순간의 전체 화면(안내문 포함)을 저장해 맥락 분석용으로 함께 보낸다.
+  text = text.trim();
+  const resume = () => { scanning = true; setTimeout(() => requestAnimationFrame(scanLoop), 1500); };
+  if (!isWebUrl(text) && seenNotWeb.has(text)) return resume();
   let imageId = null;
+  let codes = [];
   try {
     const blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", 0.85));
-    imageId = (await uploadImage(blob, false)).image_id;
+    const up = await uploadImage(blob, true);
+    imageId = up.image_id;
+    codes = up.codes;
   } catch (e) {
     imageId = null; // 프레임 저장에 실패해도 분석은 진행
   }
-  analyze(text.trim(), imageId);
+  // 서버가 놓쳤더라도 카메라가 읽은 QR은 목록에 넣는다.
+  if (!codes.some((c) => c.text.trim() === text)) codes.unshift({ text, is_url: isWebUrl(text) });
+  if (codes.length > 1) {
+    stopCamera();
+    return showChoices(codes, imageId);
+  }
+  if (!isWebUrl(text)) {
+    seenNotWeb.add(text);
+    setMsg(`${NOT_WEB} (QR 내용: ${text})`);
+    return resume();
+  }
+  analyze(text, imageId);
 }
 
 // ---------- 결과 화면 ----------

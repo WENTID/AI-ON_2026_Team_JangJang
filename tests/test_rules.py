@@ -1,5 +1,6 @@
 """검사 로직 단위 테스트 (네트워크 사용 안 함).  실행: .venv\\Scripts\\python -m pytest"""
 import cv2
+import numpy as np
 
 from app.analyzer import ai_signal, analyze, url_structure_signals
 from app.brand import brands_in_text, find_brand, find_lookalike
@@ -370,3 +371,24 @@ def test_non_web_qr_gets_guidance_not_error():
         assert str(e.value) == NOT_WEB_MESSAGE and "검사 대상이 아니" in NOT_WEB_MESSAGE
     assert normalize_input("naver.com") == "https://naver.com"
     assert normalize_input("localhost:8000/a") == "https://localhost:8000/a"
+
+
+def _poster_with_qrs(width, height, placements):
+    """흰 포스터 사진에 (내용, 한 변 길이 px, x, y) 로 QR을 그려 넣는다."""
+    img = np.full((height, width), 235, np.uint8)
+    for text, side, x, y in placements:
+        qr = cv2.copyMakeBorder(cv2.QRCodeEncoder.create().encode(text), 4, 4, 4, 4, cv2.BORDER_CONSTANT, value=255)
+        img[y:y + side, x:x + side] = cv2.resize(qr, (side, side), interpolation=cv2.INTER_NEAREST)
+    return cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 85])[1].tobytes()
+
+
+def test_qr_decode_small_qr_in_large_photo():
+    # 홍보물 사진: 큰 사진(3000×4000) 안에 QR이 가로의 5%(150px)만 차지해도 읽어야 한다.
+    url = "https://example.com/event/apply"
+    assert decode_image(_poster_with_qrs(3000, 4000, [(url, 150, 1900, 2900)])) == [url]
+
+
+def test_qr_decode_multiple_qrs_largest_first():
+    # QR이 여러 개면 모두 돌려주고, 사진에서 큰 것부터 나온다.
+    big, small = "https://example.com/big", "https://example.com/small"
+    assert decode_image(_poster_with_qrs(1600, 1200, [(small, 150, 100, 100), (big, 400, 900, 500)])) == [big, small]

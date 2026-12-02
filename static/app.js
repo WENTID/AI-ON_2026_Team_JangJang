@@ -637,10 +637,32 @@ $("go").addEventListener("click", () => {
   const url = lastResult && goUrl(lastResult);
   if (!url) return;
   cancelAutoGo();
-  if (lastResult.verdict === "danger"
-    && !confirm("위험으로 판정된 페이지예요.\n개인정보나 결제 정보를 입력하지 마세요.\n\n그래도 이동할까요?")) return;
-  window.open(url, "_blank", "noopener,noreferrer");  // noopener: 열린 페이지가 이 화면을 조작하지 못하게 한다
+  if (lastResult.verdict === "danger") return setGoModal(true, url);  // 위험: 앱 안 확인창을 한 번 거친다
+  openPage(url);
 });
+
+// 새 탭으로 연다. noopener: 열린 페이지가 이 화면을 조작하지 못하게 한다
+const openPage = (url) => window.open(url, "_blank", "noopener,noreferrer");
+
+// 위험 페이지 이동 확인창 (앱 안 팝업). 기본 선택은 '이동하지 않기'이고, 바깥을 누르거나 Esc 를 눌러도 닫힌다.
+let goModalUrl = null;
+function setGoModal(open, url = null) {
+  goModalUrl = open ? url : null;
+  if (open) {
+    $("go-modal-icon").innerHTML = ICONS.danger;
+    $("go-modal-url").textContent = url;
+  }
+  $("go-modal").hidden = !open;
+  (open ? $("go-modal-no") : $("go")).focus();
+}
+$("go-modal-no").addEventListener("click", () => setGoModal(false));
+$("go-modal-yes").addEventListener("click", () => {
+  const url = goModalUrl;
+  setGoModal(false);
+  if (url) openPage(url);
+});
+$("go-modal").addEventListener("click", (e) => { if (e.target === e.currentTarget) setGoModal(false); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("go-modal").hidden) setGoModal(false); });
 
 $("again").addEventListener("click", () => {
   cancelAutoGo();

@@ -38,7 +38,7 @@
           "sections": [
             {"name": "사칭 판별", "checks": [
               {"id": "ai_impersonation", "name": "AI 사칭 판별 (페이지가 내세우는 서비스 vs 실제 도메인)",
-               "signals": ["ai_impersonation", "ai_brand_mismatch", "ai_brand_claim"], "requires": "ai", "ok": "사칭 의심 없음",
+               "signals": ["ai_official_mismatch", "ai_impersonation", "ai_brand_mismatch", "ai_brand_claim"], "requires": "ai", "ok": "사칭 의심 없음",
                "one_liner": "유명 서비스를 내세우지만 운영 주체의 사이트가 아닙니다.",
                "actions": {"danger": "아이디·비밀번호·카드번호를 입력하지 마세요.", "caution": "공식 앱으로 접속하세요."}}
             ]},

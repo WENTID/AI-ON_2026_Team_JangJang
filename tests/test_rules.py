@@ -2,7 +2,7 @@
 import cv2
 import numpy as np
 
-from app.analyzer import ai_signal, analyze, url_structure_signals
+from app.analyzer import ai_signal, analyze, official_mismatch_signal, url_structure_signals
 from app.brand import brands_in_text, find_brand, find_lookalike
 from app.page import extract
 from app.qr_decode import decode_image
@@ -352,6 +352,59 @@ def test_ai_signals_are_capped():
     # 규칙 점수가 있으면 감점은 규칙 점수에서 먼저 빠진다. (기존과 같은 합계)
     r = score(ai + [make_signal("brand_lookalike", ""), make_signal("valid_cert", "")])
     assert r["score"] == cap + 35 - 5
+
+
+# ---------- 공식 주소 대조 (킬 스위치, 12/4) ----------
+def _official(ai, host):
+    sig, _ = ai_signal(ai, host)
+    return sig, official_mismatch_signal(ai, host, sig)
+
+
+def test_official_mismatch_kill_switch(monkeypatch):
+    from app import config
+    monkeypatch.setattr(config, "whitelist", lambda: frozenset({"netflix.com"}))
+    ai = {"claimed_service": "Netflix", "page_purpose": "로그인", "requested_info": ["아이디/이메일", "비밀번호"],
+          "official_domain_guess": "netflix.com", "domain_matches_service": False, "confidence": 0.95, "reason": ""}
+    # AI가 사칭을 확신 + 공식 주소(netflix.com)가 신뢰 사이트 목록에 있음 → 킬 스위치. 인증서·점수와 관계없이 '위험'
+    sig, kill = _official(ai, "marketmaestroovip.in")
+    assert sig["id"] == "ai_impersonation" and kill["id"] == "ai_official_mismatch" and kill["tier"] == "confirmed"
+    assert "netflix.com" in kill["detail"] and "marketmaestroovip.in" in kill["detail"]
+    r = score([sig, kill, make_signal("valid_cert", "")])
+    assert r["verdict"] == "danger" and r["score"] == 30  # 점수는 AI 상한 그대로, 판정만 위험
+    # 민감 정보 요구가 없어도(운영 주체 아님, 강한 신호) 발동한다 (A안)
+    sig, kill = _official({**ai, "requested_info": []}, "marketmaestroovip.in")
+    assert sig["id"] == "ai_brand_mismatch" and kill["id"] == "ai_official_mismatch"
+    # 공식 주소가 목록에 없으면(AI가 지어낸 주소일 수 있음) 발동하지 않고 점수로만 반영
+    sig, kill = _official({**ai, "claimed_service": "Tiny Shop", "official_domain_guess": "tinyshop-official.com"}, "tiny-deals.net")
+    assert sig is not None and kill is None
+    # AI 확신이 부족해 약한 신호(ai_brand_claim)로만 잡힌 경우는 발동하지 않는다
+    sig, kill = _official({**ai, "requested_info": [], "confidence": 0.7}, "marketmaestroovip.in")
+    assert sig["id"] == "ai_brand_claim" and kill is None
+    # 실제 주소가 공식 주소면 사칭 신호 자체가 없다
+    assert _official(ai, "www.netflix.com") == (None, None)
+    # 설정으로 끌 수 있다
+    cfg = config.settings()
+    monkeypatch.setattr(config, "settings", lambda: {**cfg, "ai": {**cfg["ai"], "official_address_check": False}})
+    sig, kill = _official(ai, "marketmaestroovip.in")
+    assert sig is not None and kill is None
+
+
+def test_official_mismatch_uses_brand_list():
+    # 브랜드 목록에 있는 서비스는 목록의 공식 주소로 확인한다. (신뢰 사이트 목록에 없어도 됨)
+    ai = {"claimed_service": "국민은행", "page_purpose": "인터넷뱅킹 로그인", "requested_info": ["비밀번호"],
+          "official_domain_guess": "kbstar.com", "domain_matches_service": False, "confidence": 0.9, "reason": ""}
+    sig, kill = _official(ai, "kbstar-login.example.net")
+    assert sig["id"] == "ai_impersonation" and kill["id"] == "ai_official_mismatch" and "브랜드 목록" in kill["detail"]
+    # 브랜드 목록과 AI 판단이 엇갈리면(AI는 운영 주체의 도메인이라고 봄) 킬 스위치는 쓰지 않는다
+    sig, kill = _official({**ai, "domain_matches_service": True}, "kbstar-login.example.net")
+    assert sig is not None and kill is None
+
+
+def test_official_mismatch_shows_in_result(monkeypatch):
+    from app import analyzer, hierarchy
+    assert hierarchy.mapping_problems() == []
+    ks = analyzer.kill_switches([make_signal("ai_official_mismatch", "")], [])
+    assert [k["id"] for k in ks] == ["ai_official_mismatch"] and "공식" in ks[0]["title"]
 
 
 def test_total_score_is_clipped_at_100():

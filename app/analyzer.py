@@ -96,6 +96,32 @@ def ai_signal(result: dict, final_host: str) -> tuple[dict | None, str]:
                        source="AI 판단"), "공식 도메인 아님"
 
 
+def official_mismatch_signal(result: dict, final_host: str, sig: dict | None) -> dict | None:
+    """공식 주소 대조(12/4 팀 결정, 킬 스위치). 사칭 판별의 하위 단계로 모든 입력에 적용한다.
+    AI가 '운영 주체의 도메인이 아님'을 확신했고(sig 가 ai_impersonation·ai_brand_mismatch),
+    그 서비스의 공식 주소가 우리 목록(브랜드 목록 또는 신뢰 사이트 목록)에 실제로 있으면 점수와 관계없이 '위험'.
+    공식 주소를 AI 말만 믿지 않고 목록으로 확인하므로(AI가 지어낸 주소는 목록에 없어 걸러짐) 객관적 근거가 된다.
+    목록에 없는 서비스, AI가 운영 주체일 수도 있다고 본 경우는 발동하지 않고 기존 점수로만 반영한다."""
+    if not sig or sig["id"] not in ("ai_impersonation", "ai_brand_mismatch"):
+        return None
+    if not config.settings()["ai"].get("official_address_check", True):
+        return None
+    if result.get("domain_matches_service") is not False:
+        return None
+    claimed = result.get("claimed_service")
+    brand = find_brand(claimed)
+    if brand:
+        official, where = brand["official_domains"][0], "브랜드 목록"
+    else:
+        guess = (result.get("official_domain_guess") or "").lower().strip()
+        official, where = registrable(guess.split("/")[0]) if guess else "", "신뢰 사이트 목록"
+        if not official or not host_matches(official, config.whitelist()):
+            return None
+    return make_signal("ai_official_mismatch",
+                       f"'{claimed}'를 표방하지만 실제 주소({registrable(final_host)})는 공식 주소({official})가 아님 "
+                       f"(공식 주소는 {where}에서 확인)", source="AI 판단 + 목록 대조")
+
+
 # 30점 미만('안전' 판정)을 화면에서 세 단계로 나눠 안내한다. 판정·통계는 그대로 '안전'이다.
 # 도구가 안전을 보장할 수 없으므로 '안전'이라고 단정하지 않는다.
 SAFE_LEVELS = {
@@ -139,7 +165,7 @@ def failure_messages(failed: set, unavailable: dict, trace: dict, fetched: bool)
 
 
 # 킬 스위치: 점수와 관계없이 '위험'으로 판정하는 사유. 위험도 점수는 그대로 두고, 결과 화면이 이 안내를 따로 크게 띄운다.
-# (id → 제목, 안내 문구) phishing_db·ai_context_mismatch 는 점수 신호(tier=confirmed), malware_db 는 주의사항(escalate).
+# (id → 제목, 안내 문구) phishing_db·ai_context_mismatch·ai_official_mismatch 는 점수 신호(tier=confirmed), malware_db 는 주의사항(escalate).
 KILL_SWITCH_TEXT = {
     "phishing_db": ("피싱 신고 목록에 등록된 주소",
                     "피싱 사이트로 신고되어 목록에 올라 있는 주소예요. 접속하지 마세요."),
@@ -148,6 +174,9 @@ KILL_SWITCH_TEXT = {
     "ai_context_mismatch": ("QR 안내문과 다른 페이지",
                             "QR 안내문이 말하는 목적과 실제로 열리는 페이지의 목적이 달라요. "
                             "누군가 QR을 바꿔 붙였을 수 있으니 정보를 입력하지 말고, 안내문의 기관에 직접 확인하세요."),
+    "ai_official_mismatch": ("공식 주소가 아닌 사칭 페이지",
+                             "잘 알려진 서비스인 것처럼 꾸몄지만, 그 서비스의 공식 주소가 아니에요. "
+                             "아이디·비밀번호·카드번호를 입력하지 말고, 공식 앱이나 공식 주소로 직접 접속하세요."),
 }
 
 
@@ -169,7 +198,7 @@ AGREEMENT_LABEL = {
 def agreement(signals: list[dict], ai_ran: bool) -> dict:
     """더블체크 결과 비교(11/27 팀 결정). 규칙과 AI는 서로의 결과를 모르는 채 판단하고, 비교는 프로그램이 한다.
     규칙 쪽 위험 = AI 신호를 뺀 점수만으로 '경고' 이상 / AI 쪽 위험 = AI 판단 신호가 하나라도 있음."""
-    ai_ids = set(config.scoring().get("ai_signals", [])) | {"ai_context_mismatch"}
+    ai_ids = set(config.scoring().get("ai_signals", [])) | {"ai_context_mismatch", "ai_official_mismatch"}
     if not ai_ran:
         state = "not_run"
     else:
@@ -350,6 +379,9 @@ def analyze(snap: dict, *, use_ai: bool = True, use_db: bool = True, use_whiteli
             sig, ai["message"] = ai_signal(res["result"], fin_host)
             if sig:
                 signals.append(sig)
+            official_sig = official_mismatch_signal(res["result"], fin_host, sig)  # 공식 주소 대조(킬 스위치)
+            if official_sig:
+                signals.append(official_sig)
         else:
             ai["message"] = res["error"]
     cross = cross_job.result()

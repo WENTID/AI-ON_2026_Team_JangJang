@@ -452,9 +452,10 @@ function summaryLine(d) {
   // 킬 스위치는 판정 카드의 빨간 안내 상자(renderKill)가 사유를 말하므로, 이 줄에는 할 일만 적는다.
   if ((d.kill_switches || []).length) return friendlyLine(d.action);
   // ① 예외 상황
-  // 킬 스위치(tier=confirmed)는 두 가지: 피싱 신고 목록 등재, 안내문과 페이지 목적 강한 불일치(12/1)
+  // 킬 스위치(tier=confirmed)는 세 가지: 피싱 신고 목록 등재, 안내문과 페이지 목적 강한 불일치(12/1), 공식 주소 대조로 확인한 사칭(12/4)
   if (reasons.some((r) => r.id === "phishing_db")) return "피싱 신고 목록에 등록된 주소예요. 점수와 관계없이 위험으로 판정했어요.";
   if (reasons.some((r) => r.id === "ai_context_mismatch")) return "안내문과 실제 페이지의 목적이 달라요. 점수와 관계없이 위험으로 판정했어요.";
+  if (reasons.some((r) => r.id === "ai_official_mismatch")) return "잘 알려진 서비스를 흉내 냈지만 공식 주소가 아니에요. 점수와 관계없이 위험으로 판정했어요.";
   if (kind === "피싱 + 악성코드" || kind === "악성코드") return "악성 소프트웨어를 퍼뜨리는 사이트로 등록돼 있어요.";
   if (kind === "앱 설치") return "앱 설치 파일을 내려받는 링크예요.";
   if (failures.some((f) => f.startsWith("페이지에 접속하지 못해"))) {

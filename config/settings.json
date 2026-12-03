@@ -30,6 +30,8 @@
     "max_text_chars": 3000,
     "min_confidence": 0.6,
     "mismatch_min_confidence": 0.8,
+    "_official_address_check_설명": "공식 주소 대조(킬 스위치, 12/4). AI가 사칭을 확신하고 그 서비스의 공식 주소가 브랜드 목록·신뢰 사이트 목록에 있으면 점수와 관계없이 '위험'. false 면 기존처럼 점수로만 반영",
+    "official_address_check": true,
     "skip_if_rule_score_at_least": 90,
     "seed": 0,
     "url_cache_hours": 24

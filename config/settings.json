@@ -26,7 +26,7 @@
     "timeout_sec": 25,
     "eval_timeout_sec": 120,
     "eval_retry_delays_sec": [30, 60, 120, 240],
-    "max_requests_per_minute": 10,
+    "max_requests_per_minute": 12,
     "max_text_chars": 3000,
     "min_confidence": 0.6,
     "mismatch_min_confidence": 0.8,

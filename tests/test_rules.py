@@ -400,6 +400,50 @@ def test_official_mismatch_uses_brand_list():
     assert sig is not None and kill is None
 
 
+def test_official_mismatch_second_step_direct_check(monkeypatch, tmp_path):
+    # 2차 확인: 공식 주소가 목록에 없으면 서버가 직접 확인한다. (도메인 등록일 → 안 되면 접속해 제목 확인)
+    from app import config, fetcher, lookups, official_check
+    from conftest import REAL_VERIFY
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(config, "whitelist", lambda: frozenset())
+    monkeypatch.setattr(official_check, "verify", REAL_VERIFY)
+    calls = []
+
+    def fake_lookup(domain):
+        calls.append(domain)
+        created = {"oldwallet.com": "2015-01-01T00:00:00Z", "newwallet.com": "2026-11-20T00:00:00Z"}.get(domain)
+        return {"checked": bool(created), "domain": domain, "created": created, "error": None if created else "등록 정보 없음"}
+    monkeypatch.setattr(lookups, "lookup_domain", fake_lookup)
+    pages = {"https://noage-bank.ch": "<title>NoAge Bank Schweiz</title>", "https://parked.im": "<title>Domain for sale</title>"}
+    monkeypatch.setattr(fetcher, "fetch", lambda url: {"status": 200 if url in pages else 403, "error": None,
+                                                       "html": pages.get(url, ""), "final_url": url})
+    ai = {"claimed_service": "Old Wallet", "page_purpose": "지갑 복구", "requested_info": [],
+          "official_domain_guess": "oldwallet.com", "domain_matches_service": False, "confidence": 0.9, "reason": ""}
+    # 등록된 지 1년 이상인 도메인 → 실제 사이트가 따로 있다고 보고 킬 스위치
+    sig, kill = _official(ai, "old-wallet-restore.net")
+    assert kill["id"] == "ai_official_mismatch" and "직접 확인" in kill["detail"] and "oldwallet.com" in kill["detail"]
+    # 확인된 결과는 저장해 다시 쓴다 (다시 조회하지 않음)
+    _official(ai, "old-wallet-restore.net")
+    assert calls == ["oldwallet.com"]
+    # 등록된 지 얼마 안 된 도메인은 공식 주소로 보지 않는다
+    assert _official({**ai, "claimed_service": "New Wallet", "official_domain_guess": "newwallet.com"}, "x-wallet.net")[1] is None
+    # 등록일을 알 수 없으면 접속해 제목에 서비스 이름이 있는지 본다
+    sig, kill = _official({**ai, "claimed_service": "NoAge Bank", "official_domain_guess": "noage-bank.ch"}, "noage-login.net")
+    assert kill is not None and "운영 중" in kill["detail"]
+    # 제목이 다르거나(주차된 도메인) 접속이 막히면(403) 확인 안 됨 → 킬 스위치 없이 기존 점수로만
+    assert _official({**ai, "claimed_service": "Parked Pay", "official_domain_guess": "parked.im"}, "parked-pay.net")[1] is None
+    assert _official({**ai, "claimed_service": "Blocked Co", "official_domain_guess": "blocked.im"}, "blocked-co.net")[1] is None
+    # 조회 중 오류가 나도 분석은 계속된다
+    monkeypatch.setattr(lookups, "lookup_domain", lambda d: 1 / 0)
+    sig, kill = _official({**ai, "claimed_service": "Err Co", "official_domain_guess": "errco.com"}, "err-co.net")
+    assert sig is not None and kill is None
+    # 설정으로 2차 확인만 끌 수 있다
+    cfg = config.settings()
+    monkeypatch.setattr(config, "settings", lambda: {**cfg, "ai": {**cfg["ai"], "official_lookup": {"enabled": False}}})
+    monkeypatch.setattr(lookups, "lookup_domain", fake_lookup)
+    assert _official({**ai, "claimed_service": "Other Wallet", "official_domain_guess": "oldwallet.com"}, "other.net")[1] is None
+
+
 def test_official_mismatch_shows_in_result(monkeypatch):
     from app import analyzer, hierarchy
     assert hierarchy.mapping_problems() == []

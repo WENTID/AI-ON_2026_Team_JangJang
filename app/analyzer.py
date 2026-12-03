@@ -6,7 +6,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import parse_qsl, urlsplit
 
-from . import ai_judge, config, hierarchy
+from . import ai_judge, config, hierarchy, official_check
 from .brand import brands_in_text, find_brand, find_lookalike, official_brand
 from .context import analyze_context, readable_notice
 from .cross_check import analyze_cross
@@ -99,9 +99,11 @@ def ai_signal(result: dict, final_host: str) -> tuple[dict | None, str]:
 def official_mismatch_signal(result: dict, final_host: str, sig: dict | None) -> dict | None:
     """공식 주소 대조(12/4 팀 결정, 킬 스위치). 사칭 판별의 하위 단계로 모든 입력에 적용한다.
     AI가 '운영 주체의 도메인이 아님'을 확신했고(sig 가 ai_impersonation·ai_brand_mismatch),
-    그 서비스의 공식 주소가 우리 목록(브랜드 목록 또는 신뢰 사이트 목록)에 실제로 있으면 점수와 관계없이 '위험'.
-    공식 주소를 AI 말만 믿지 않고 목록으로 확인하므로(AI가 지어낸 주소는 목록에 없어 걸러짐) 객관적 근거가 된다.
-    목록에 없는 서비스, AI가 운영 주체일 수도 있다고 본 경우는 발동하지 않고 기존 점수로만 반영한다."""
+    그 서비스의 공식 주소가 실제로 따로 있는 것이 확인되면 점수와 관계없이 '위험'. 확인은 두 단계다.
+      1차: 우리 목록(브랜드 목록 또는 신뢰 사이트 목록)에 있는지 대조 (추가 호출 없음)
+      2차: 목록에 없으면 그 주소를 서버가 직접 확인 (app.official_check: 도메인 등록일, 안 되면 접속해 제목 확인)
+    공식 주소를 AI 말만 믿지 않고 확인하므로(AI가 지어낸 주소는 걸러짐) 객관적 근거가 된다.
+    확인되지 않은 서비스, AI가 운영 주체일 수도 있다고 본 경우는 발동하지 않고 기존 점수로만 반영한다."""
     if not sig or sig["id"] not in ("ai_impersonation", "ai_brand_mismatch"):
         return None
     if not config.settings()["ai"].get("official_address_check", True):
@@ -115,8 +117,15 @@ def official_mismatch_signal(result: dict, final_host: str, sig: dict | None) ->
     else:
         guess = (result.get("official_domain_guess") or "").lower().strip()
         official, where = registrable(guess.split("/")[0]) if guess else "", "신뢰 사이트 목록"
-        if not official or not host_matches(official, config.whitelist()):
+        if not official:
             return None
+        if not host_matches(official, config.whitelist()):
+            checked = official_check.verify(official, claimed)  # 2차: 목록에 없으면 직접 확인
+            if not checked["verified"]:
+                return None
+            return make_signal("ai_official_mismatch",
+                               f"'{claimed}'를 표방하지만 실제 주소({registrable(final_host)})는 공식 주소({official})가 아님 "
+                               f"(공식 주소 직접 확인: {checked['how']})", source="AI 판단 + 공식 주소 직접 확인")
     return make_signal("ai_official_mismatch",
                        f"'{claimed}'를 표방하지만 실제 주소({registrable(final_host)})는 공식 주소({official})가 아님 "
                        f"(공식 주소는 {where}에서 확인)", source="AI 판단 + 목록 대조")

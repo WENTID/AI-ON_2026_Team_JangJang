@@ -13,7 +13,7 @@
   "max_score": 100,
   "signals": {
     "phishing_db":            {"tier": "confirmed", "points": 0,  "label": "피싱 DB 등재"},
-    "ai_official_mismatch":   {"tier": "confirmed", "points": 0,  "label": "사칭 확인: 공식 주소가 따로 있는 브랜드를 표방", "_설명": "킬 스위치(12/4 확정, 공식 주소 대조). AI가 '운영 주체의 도메인이 아님'을 확신했고(ai_impersonation·ai_brand_mismatch), 그 서비스의 공식 주소가 브랜드 목록이나 신뢰 사이트 목록에 실제로 있을 때만. 끄려면 settings.ai.official_address_check 를 false 로"},
+    "ai_official_mismatch":   {"tier": "confirmed", "points": 0,  "label": "사칭 확인: 공식 주소가 따로 있는 브랜드를 표방", "_설명": "킬 스위치(12/4 확정, 공식 주소 대조). AI가 '운영 주체의 도메인이 아님'을 확신했고(ai_impersonation·ai_brand_mismatch), 그 서비스의 공식 주소가 브랜드 목록이나 신뢰 사이트 목록에 실제로 있거나(1차), 목록에 없어도 서버가 직접 확인했을 때만(2차: settings.ai.official_lookup). 끄려면 settings.ai.official_address_check 를 false 로"},
     "ai_context_mismatch":    {"tier": "confirmed", "points": 0,  "label": "AI 판단: 안내문과 페이지 목적 불일치", "_설명": "킬 스위치(11/27 확정). Jev 불일치 확률이 settings.context.mismatch_strong 이상일 때만. 안내문 읽기 실패·접속 실패·대체 판정이면 발동하지 않음"},
 
     "brand_lookalike":        {"tier": "strong", "points": 35, "label": "유명 브랜드 유사 도메인"},

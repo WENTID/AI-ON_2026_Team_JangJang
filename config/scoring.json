@@ -7,7 +7,7 @@
     "danger": 60
   },
   "weak_cap": 45,
-  "_ai_cap_설명": "AI는 보조 도구다(12/1 팀 결정). ai_signals 에 적힌 AI 판단 신호의 점수 합계는 ai_cap 점까지만 반영한다. AI 단독으로는 최대 '경고'이고 '위험'은 규칙 근거가 있어야 한다. 규칙 신호는 상한 없이 그대로 합산(약한 신호만 weak_cap). 총점은 max_score 에서 자른다. 킬 스위치(tier=confirmed: 피싱 DB 등재, 안내문과 목적 강한 불일치)와 악성코드 DB 등재는 점수와 상관없이 '위험'.",
+  "_ai_cap_설명": "AI는 보조 도구다(12/1 팀 결정). ai_signals 에 적힌 AI 판단 신호의 점수 합계는 ai_cap 점까지만 반영한다. 안전 신호 감점은 규칙 점수에서 먼저 빼고, 남은 감점을 AI 합계에서 뺀 뒤 상한을 적용한다(12/3 수정: 상한 30점에서 인증서 감점이 빠져 AI 단독이 25점 '안전'이 되던 문제). AI 단독으로는 최대 '경고'이고 '위험'은 규칙 근거가 있어야 한다. 규칙 신호는 상한 없이 그대로 합산(약한 신호만 weak_cap). 총점은 max_score 에서 자른다. 킬 스위치(tier=confirmed: 피싱 DB 등재, 안내문과 목적 강한 불일치)와 악성코드 DB 등재는 점수와 상관없이 '위험'.",
   "ai_cap": 30,
   "ai_signals": ["ai_impersonation", "ai_brand_mismatch", "ai_brand_claim", "ai_context_unclear", "qr_sticker", "ai_cross_finding"],
   "max_score": 100,

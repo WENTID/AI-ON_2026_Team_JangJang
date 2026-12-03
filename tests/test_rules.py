@@ -311,8 +311,8 @@ def test_ai_brand_mismatch_when_ai_is_sure():
     # AI 확신이 부족하거나 운영 주체 여부를 모르면 약한 신호(10점)로만
     assert ai_signal({**ai, "confidence": 0.7}, "ledger-update.example.net")[0]["id"] == "ai_brand_claim"
     assert ai_signal({**ai, "domain_matches_service": None}, "ledger-update.example.net")[0]["id"] == "ai_brand_claim"
-    # AI 상한 30점에서 정상 인증서 −5를 받으면 25점 → AI 단독으로는 '확인 권장'(안전 구간)에 그친다. (12/1 AI 상한 도입의 영향)
-    assert score([sig, make_signal("valid_cert", "")])["score"] == 25
+    # 정상 인증서 −5는 상한 적용 전에 빼므로 30점 '경고'가 유지된다. (12/3 재측정에서 25점 '확인 권장'으로 떨어져 피싱 16건을 놓치던 것을 수정)
+    assert score([sig, make_signal("valid_cert", "")])["score"] == 30
     # 무료 호스팅과 겹치면 10 + 30 = 40 → 경고 (위험은 아님)
     r = score([make_signal("hosting_platform", ""), sig])
     assert r["verdict"] == "caution" and r["score"] == 40
@@ -343,6 +343,15 @@ def test_ai_signals_are_capped():
     # 규칙과 AI가 같은 사칭을 함께 잡으면 규칙 점수(40)를 남긴다. (AI 상한에 깎이지 않게)
     r = score([make_signal("brand_form_mismatch", ""), make_signal("ai_impersonation", "")])
     assert r["score"] == 40 and r["breakdown"]["ai"] == 0
+    # 안전 신호 감점은 상한 적용 전에 뺀다. AI 단독으로 상한을 넘게 잡았으면 인증서 감점이 있어도 '경고'가 유지된다. (12/3 측정에서 25점 '안전'이 되던 문제)
+    r = score([make_signal("ai_brand_mismatch", ""), make_signal("valid_cert", "")])
+    assert r["score"] == cap and r["verdict"] == "caution"
+    # AI 합계가 상한보다 낮으면 감점이 그대로 반영된다.
+    r = score([make_signal("ai_brand_claim", ""), make_signal("valid_cert", "")])
+    assert r["score"] == 10 - 5 and r["verdict"] == "safe"
+    # 규칙 점수가 있으면 감점은 규칙 점수에서 먼저 빠진다. (기존과 같은 합계)
+    r = score(ai + [make_signal("brand_lookalike", ""), make_signal("valid_cert", "")])
+    assert r["score"] == cap + 35 - 5
 
 
 def test_total_score_is_clipped_at_100():

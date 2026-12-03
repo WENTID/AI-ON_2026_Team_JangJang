@@ -7,6 +7,7 @@
 - 조합 규칙: 함께 나타나면 위험한 신호 조합에 추가 점수
 - 중복 묶음(overlaps): 같은 사실을 규칙·AI가 함께 잡으면 점수가 큰 하나만 반영
 - AI 상한(ai_cap): AI 판단 신호(ai_signals)의 합계는 ai_cap 점까지만 반영. AI는 보조 도구라 단독으로는 최대 '경고'
+  (안전 신호 감점을 뺀 뒤에 상한을 적용한다. AI 단독으로 상한을 넘게 잡았으면 감점이 있어도 '경고'가 유지된다)
 - 총점은 max_score(100점)에서 자른다
 배점·임계값·조합 규칙은 모두 config/scoring.json 에서 읽는다.
 """
@@ -47,9 +48,12 @@ def score(signals: list[dict]) -> dict:
     weak_raw = sum(s["points"] for s in by_tier["weak"] if not is_ai(s))
     weak = min(weak_raw, cfg["weak_cap"])
     ai_raw = sum(s["points"] for s in by_tier["strong"] + by_tier["weak"] if is_ai(s))
-    ai = min(ai_raw, cfg.get("ai_cap", ai_raw))
     safe = sum(s["points"] for s in by_tier["safe"])
-    total = min(max(0, strong + weak + ai - safe), cfg.get("max_score", 100))
+    # 안전 신호 감점은 규칙 점수에서 먼저 빼고, 남은 감점만 AI 합계에서 뺀 뒤 ai_cap 을 적용한다.
+    # (상한을 먼저 적용하고 감점을 빼면 AI 단독 30점 - 인증서 5점 = 25점 '안전'이 되어, 'AI 단독은 최대 경고'가 지켜지지 않는다)
+    rule = strong + weak
+    ai = min(max(0, ai_raw - max(0, safe - rule)), cfg.get("ai_cap", ai_raw))
+    total = min(max(0, rule - safe) + ai, cfg.get("max_score", 100))
 
     th = cfg["thresholds"]
     if by_tier["confirmed"]:

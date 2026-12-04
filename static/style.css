@@ -168,15 +168,18 @@ body.on-result.counting .help-fab { bottom: 140px; }  /* 자동 이동 안내 �
 .cat { margin-top: 14px; }  /* 막대가 칸 위아래로 5px씩 나오므로 간격을 넉넉히 */
 /* 분류(대메뉴): 펼친 두루마리 모양. 왼쪽의 곧은 막대(축)가 상태 색(위험·주의·이상 없음)을 나타내고 칸보다 위아래로 조금 길다.
    칸 바탕에는 같은 계열의 아주 옅은 색을 깐다 → 접힌 채로도 어디를 눌러야 할지 보인다 */
-.cat-head { --bar: #7cc4f0; --tint: #e8f5fe; position: relative; display: flex; align-items: center; gap: 8px; margin-left: 3px; width: calc(100% - 3px);
+.cat-head { --bar: #a3a7f3; --tint: #ececff; position: relative; display: flex; align-items: center; gap: 8px; margin-left: 3px; width: calc(100% - 3px);
   padding: 15px 14px 15px 20px; border: 1px solid color-mix(in srgb, var(--bar) 22%, transparent); border-left: 0; border-radius: 0 12px 12px 0;
   background: var(--tint); font: inherit; color: var(--text); cursor: pointer; text-align: left; }
 .cat-head::before { content: ""; position: absolute; left: -3px; top: -5px; bottom: -5px; width: 9px; border-radius: 2px; background: var(--bar); }
-.cat-head:hover, .cat-head[aria-expanded="true"] { filter: brightness(.975); }
+.cat-head:hover { filter: brightness(.985); }
 .cat-head.st-danger { --bar: #f2697a; --tint: #ffe3e6; }
 .cat-head.st-caution { --bar: #f8b84a; --tint: #fff0cc; }
 .cat-head.st-safe { --bar: #45cf95; --tint: #dbf7e8; }
-.cat-head.st-unknown { --bar: #a3a7f3; --tint: #ececff; }  /* 색은 파스텔톤. 배지·판정 카드의 진한 상태 색과는 따로 둔다 */
+/* 색은 파스텔톤 3가지(위험·주의·이상 없음)만 쓰고, 그 밖(확인 못 함·해당 없음·안전 근거)은 기본값인 연보라로 통일한다 */
+/* 대메뉴 안의 배지는 흰 바탕으로: 옅은 색 바탕 위에 또 옅은 색 배지가 겹치면 탁해 보인다 */
+.cat-head .badge { background: #fff; border: 0; }
+.cat-head .badge.unknown::before { background: #8286e6; }
 .cat-icon svg { width: 22px; height: 22px; display: block; fill: none; stroke: var(--navy); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .cat-name { flex: 1; font-size: 1.08rem; font-weight: 900; }
 .cat-count { font-size: .78rem; color: var(--muted); }

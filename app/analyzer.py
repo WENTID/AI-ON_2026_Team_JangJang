@@ -34,23 +34,23 @@ def url_structure_signals(url: str) -> list[dict]:
     host = hostname(url)
     found = []
     if len(url) >= spec["long_url"]["min_length"]:
-        found.append(make_signal("long_url", f"URL 길이가 {len(url)}자로 매우 김"))
+        found.append(make_signal("long_url", f"주소 길이가 {len(url)}자로 매우 김"))
     depth = len([p for p in subdomain(host).split(".") if p]) if not is_ip(host) else 0
     if depth >= spec["many_subdomains"]["min_count"]:
-        found.append(make_signal("many_subdomains", f"서브도메인이 {depth}단계로 많음 ({host})"))
+        found.append(make_signal("many_subdomains", f"주소 앞부분이 {depth}단계로 지나치게 많음 ({host})"))
     encoded = url.count("%") + sum(url.count(c) for c in "~!$*'|^`")
     if encoded >= spec["encoded_chars"]["min_count"]:
-        found.append(make_signal("encoded_chars", f"인코딩·특수문자가 {encoded}개 들어 있음"))
+        found.append(make_signal("encoded_chars", f"알아보기 힘든 기호가 {encoded}개 들어 있음"))
     if "@" in parts.netloc:
         found.append(make_signal("at_symbol", "주소에 @가 있어 실제 접속 주소를 헷갈리게 함"))
     n_params = len(parse_qsl(parts.query, keep_blank_values=True))
     if n_params >= spec["many_params"]["min_count"]:
-        found.append(make_signal("many_params", f"파라미터가 {n_params}개로 많음"))
+        found.append(make_signal("many_params", f"주소 뒤에 붙은 정보가 {n_params}개로 많음"))
     if "xn--" in host:
-        found.append(make_signal("punycode", f"특수 문자로 만든 국제화 도메인 ({host})"))
+        found.append(make_signal("punycode", f"비슷하게 생긴 외국 글자로 만든 주소일 수 있음 ({host})"))
     tld = suffix(host).rsplit(".", 1)[-1] if not is_ip(host) else ""
     if tld in spec["suspicious_tld"]["tlds"]:
-        found.append(make_signal("suspicious_tld", f"악용이 잦은 최상위 도메인(.{tld})"))
+        found.append(make_signal("suspicious_tld", f"악용이 잦은 주소 끝자리(.{tld})"))
     return found
 
 
@@ -82,17 +82,17 @@ def ai_signal(result: dict, final_host: str) -> tuple[dict | None, str]:
     sure_mismatch = brand is not None or result.get("domain_matches_service") is False
     if sensitive and sure_mismatch:
         return make_signal("ai_impersonation",
-                           f"'{claimed}'를 표방하며 {', '.join(sensitive)}를 요구하지만, 실제 도메인({final_reg})은 "
-                           f"공식 도메인({officials[0]})이 아님", source="AI 판단"), "사칭 의심"
+                           f"'{claimed}'를 내세워 {', '.join(sensitive)}를 요구하지만, 실제 주소({final_reg})는 "
+                           f"공식 주소({officials[0]})가 아님", source="AI 판단"), "사칭 의심"
     # AI가 '운영 주체의 도메인이 아님'이라고 확신 있게 답하면 강한 신호(단독으로 경고). 애매하거나
     # 브랜드 목록과 AI 판단이 엇갈리면(AI는 운영 주체라고 봄) 약한 신호로만 반영한다.
     if (result.get("domain_matches_service") is False
             and result.get("confidence", 0) >= cfg.get("mismatch_min_confidence", 0.8)):
         return make_signal("ai_brand_mismatch",
-                           f"'{claimed}'를 표방하지만 AI 판단으로 실제 도메인({final_reg})은 운영 주체의 도메인이 아님 "
-                           f"(공식 도메인 추정: {officials[0]})", source="AI 판단"), "운영 주체 아님"
+                           f"'{claimed}'를 내세우지만 AI 판단으로 실제 주소({final_reg})는 그 회사가 운영하는 주소가 아님 "
+                           f"(공식 주소 추정: {officials[0]})", source="AI 판단"), "운영 주체 아님"
     return make_signal("ai_brand_claim",
-                       f"'{claimed}'를 표방하지만 실제 도메인({final_reg})은 공식 도메인({officials[0]})이 아님",
+                       f"'{claimed}'를 내세우지만 실제 주소({final_reg})는 공식 주소({officials[0]})가 아님",
                        source="AI 판단"), "공식 도메인 아님"
 
 
@@ -124,10 +124,10 @@ def official_mismatch_signal(result: dict, final_host: str, sig: dict | None) ->
             if not checked["verified"]:
                 return None
             return make_signal("ai_official_mismatch",
-                               f"'{claimed}'를 표방하지만 실제 주소({registrable(final_host)})는 공식 주소({official})가 아님 "
+                               f"'{claimed}'를 내세우지만 실제 주소({registrable(final_host)})는 공식 주소({official})가 아님 "
                                f"(공식 주소 직접 확인: {checked['how']})", source="AI 판단 + 공식 주소 직접 확인")
     return make_signal("ai_official_mismatch",
-                       f"'{claimed}'를 표방하지만 실제 주소({registrable(final_host)})는 공식 주소({official})가 아님 "
+                       f"'{claimed}'를 내세우지만 실제 주소({registrable(final_host)})는 공식 주소({official})가 아님 "
                        f"(공식 주소는 {where}에서 확인)", source="AI 판단 + 목록 대조")
 
 
@@ -149,12 +149,12 @@ def safe_level(score_value: int, thresholds: dict) -> str:
 # 실패한 검사 → 결과 카드에 보여 줄 문장. {사유}에는 analyzer 가 모은 실패 이유가 들어간다.
 FAILURE_TEXT = {
     "page": "페이지에 접속하지 못해 페이지 내용·AI 검사를 하지 못했어요 ({사유})",
-    "ai": "AI 사칭 판별을 하지 못했어요 ({사유})",
+    "ai": "AI로 가짜 페이지 여부를 확인하지 못했어요 ({사유})",
     "notice": "QR 안내문 사진을 읽지 못했어요 ({사유})",
     "context": "QR 안내문과 페이지의 목적을 비교하지 못했어요 ({사유})",
-    "cross_check": "AI 검사(자율 영역)를 하지 못했어요 ({사유})",
-    "db": "피싱 DB를 조회하지 못했어요",
-    "domain_age": "도메인 등록일을 확인하지 못했어요",
+    "cross_check": "AI 추가 점검을 하지 못했어요 ({사유})",
+    "db": "피싱 신고 목록을 확인하지 못했어요",
+    "domain_age": "사이트가 만들어진 시기를 확인하지 못했어요",
     "cert": "인증서를 확인하지 못했어요",
 }
 
@@ -280,25 +280,25 @@ def analyze(snap: dict, *, use_ai: bool = True, use_db: bool = True, use_whiteli
                 seen.add(sig["id"])
                 signals.append(sig)
     if is_ip(in_host) or is_ip(fin_host):
-        signals.append(make_signal("ip_host", f"도메인 이름 대신 IP 주소({fin_host if is_ip(fin_host) else in_host})로 접속"))
+        signals.append(make_signal("ip_host", f"이름 대신 숫자로만 된 주소({fin_host if is_ip(fin_host) else in_host})로 접속"))
     if host_matches(in_host, settings["shorteners"]) and fin_reg != in_reg:
         same_brand = official_brand(in_host) and official_brand(in_host) is official_brand(fin_host)
         if not same_brand and not trace["error"]:
-            signals.append(make_signal("shortener_cross_domain", f"단축 URL({in_host})이 다른 도메인({fin_reg})으로 연결됨"))
+            signals.append(make_signal("shortener_cross_domain", f"줄인 주소({in_host})가 다른 사이트({fin_reg})로 연결됨"))
     hosted = host_matches(fin_host, settings["hosting_platforms"])
     if hosted:
-        signals.append(make_signal("hosting_platform", f"누구나 페이지를 만들 수 있는 무료 호스팅 주소({fin_host})"))
+        signals.append(make_signal("hosting_platform", f"누구나 무료로 페이지를 만들 수 있는 주소({fin_host})"))
 
     # ---- 신뢰 사이트 ----
     trusted = use_whitelist and not hosted and not is_ip(fin_host) and host_matches(fin_host, config.whitelist())
     if trusted:
-        signals.append(make_signal("trusted_site", f"신뢰 사이트 목록에 있는 도메인({fin_reg})"))
+        signals.append(make_signal("trusted_site", f"널리 알려진 사이트 목록에 있는 주소({fin_reg})"))
 
     # ---- 도메인 나이 ----
     domain = snap["domain"]
     age = age_days(domain.get("created"), snap["collected_at"])
     if age is not None and age < spec["new_domain"]["max_age_days"]:
-        signals.append(make_signal("new_domain", f"도메인이 {max(age, 0)}일 전에 생성됨 ({fin_reg})"))
+        signals.append(make_signal("new_domain", f"사이트가 {max(age, 0)}일 전에 만들어짐 ({fin_reg})"))
     # 오래된 도메인 감점은 11/5 삭제: 해킹당한 오래된 사이트에 피싱 페이지를 올리는 경우가 많아 안전 근거로 보기 어렵다.
 
     # ---- 브랜드 유사 도메인 (신뢰 사이트는 제외) ----
@@ -312,11 +312,11 @@ def analyze(snap: dict, *, use_ai: bool = True, use_db: bool = True, use_whiteli
     # ======== 수칙 2. 개인정보·금융정보 입력 요구 주의 ========
     # ---- 연결 보안 (단독으로 판정을 바꾸지 않음) ----
     if urlsplit(final_url).scheme == "http":
-        signals.append(make_signal("http", "암호화되지 않은 연결(http)이라 입력한 정보가 노출될 수 있음"))
+        signals.append(make_signal("http", "암호로 보호되지 않는 연결이라 입력한 정보가 노출될 수 있음"))
     else:
         cert = snap["cert"]
         if cert.get("valid"):
-            signals.append(make_signal("valid_cert", "유효한 HTTPS 인증서"))
+            signals.append(make_signal("valid_cert", "정상 보안 인증서"))
         elif cert.get("checked"):
             notices.append({"id": "cert_error", "detail": CERT_PROBLEM.get(cert.get("kind"), "인증서 오류")})
 
@@ -330,10 +330,10 @@ def analyze(snap: dict, *, use_ai: bool = True, use_db: bool = True, use_whiteli
                 b = claimed[0]
                 signals.append(make_signal("brand_form_mismatch",
                                            f"'{b['name']}'를 내세운 페이지에서 {kinds}를 입력받지만 "
-                                           f"공식 도메인({b['official_domains'][0]})이 아님"))
+                                           f"공식 주소({b['official_domains'][0]})가 아님"))
     if page and page["external_form_domains"] and not trusted:
         signals.append(make_signal("form_posts_elsewhere",
-                                   f"입력한 정보가 다른 도메인({', '.join(page['external_form_domains'][:2])})으로 전송됨"))
+                                   f"입력한 정보가 다른 사이트({', '.join(page['external_form_domains'][:2])})로 보내짐"))
 
     # ======== 수칙 3. 앱 설치·파일 다운로드 유도 주의 ========
     # 실행·설치 파일 다운로드는 강한 신호(점수 반영). 악성코드 DB 등재는 점수와 별개로 판정을 '위험'으로 올린다.
@@ -420,11 +420,11 @@ def analyze(snap: dict, *, use_ai: bool = True, use_db: bool = True, use_whiteli
     unavailable = {
         "db": None if use_db and (sb["checked"] or snap["phish_feed"]["checked"]) else
               ("DB 조회 끔" if not use_db else "DB 조회 실패"),
-        "domain_age": None if age is not None else "도메인 등록일 확인 불가",
-        "shortener": None if host_matches(in_host, settings["shorteners"]) else "단축 URL이 아님",
+        "domain_age": None if age is not None else "사이트가 만들어진 시기를 확인할 수 없음",
+        "shortener": None if host_matches(in_host, settings["shorteners"]) else "줄인 주소가 아님",
         "ai": None if ai["status"] == "ok" else ai["message"] or "AI 분석 안 함",
         "page": None if page else "페이지 내용 없음",
-        "cert": "http라 해당 없음" if is_http else (None if snap["cert"].get("checked") else "인증서 확인 불가"),
+        "cert": "암호 보호가 없는 연결이라 인증서가 없음" if is_http else (None if snap["cert"].get("checked") else "인증서 확인 불가"),
         "whitelist": None if use_whitelist else "신뢰 목록 끔",
         "context": None if context["status"] == "ok" else context["message"],
         "notice": None if context["notice"] else (context["message"] or "안내문 사진 없음"),

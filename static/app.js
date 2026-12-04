@@ -347,18 +347,16 @@ function renderReport() {
 
   let html = "";
   d.report.forEach((c) => {
-    // 처음(compact): 확인이 필요한 항목이 있는 분류만, 접지 않고 그 항목만 바로 보여 준다.
+    // 처음(compact): 확인이 필요한 항목이 있는 분류만 보여 준다. 펼치면 그 항목만 나온다.
     if (compact && !c.sections.some((s) => s.checks.some((k) => isProblem(k.status)))) return;
-    const open = compact || openCats.has(c.id);
+    const open = openCats.has(c.id);  // 분류는 처음에 모두 접혀 있고, 누른 분류만 펼친다
     // 처음 보기에서는 실제로 보이는 항목 수(확인 불가 포함)를, 자세히 보기에서는 위험·경고 수를 센다.
     const shown = compact ? c.sections.reduce((n, s) => n + s.checks.filter((k) => isProblem(k.status)).length, 0) : c.issues;
     const headInner = `<span class="cat-icon">${CAT_ICONS[c.icon] || ""}</span>
       <span class="cat-name">${esc(c.short)}</span>
       ${shown ? `<span class="cat-count">${shown}건</span>` : ""}
       ${badge(c.status)}`;
-    html += compact
-      ? `<div class="cat"><div class="cat-head static">${headInner}</div>`
-      : `<div class="cat"><button class="cat-head" data-cat="${c.id}" aria-expanded="${open}">${headInner}<span class="chev">${open ? "▴" : "▾"}</span></button>`;
+    html += `<div class="cat"><button class="cat-head" data-cat="${c.id}" aria-expanded="${open}">${headInner}<span class="chev">${open ? "▴" : "▾"}</span></button>`;
     if (open) {
       if (c.id === "ai_analysis" && aiNote) html += `<p class="cat-note"><span class="pill">AI</span> ${esc(aiNote)}</p>`;
       c.sections.forEach((s) => {
@@ -449,7 +447,7 @@ function renderCross(x) {
         ${f.notice_evidence ? `<p class="small"><span class="k">안내문</span> “${esc(f.notice_evidence)}”</p>` : ""}
         ${f.page_evidence ? `<p class="small"><span class="k">페이지</span> “${esc(f.page_evidence)}”</p>` : ""}
       </div>`).join("");
-    html += `<p class="muted small">${x.signal ? `자율 영역 점수 ${x.signal.points}점 (영역 상한 ${x.max_points}점)` : "점수 없음"}</p>`;
+    html += `<p class="muted small">${x.signal ? `AI 추가 점검 점수 ${x.signal.points}점 (최대 ${x.max_points}점)` : "점수 없음"}</p>`;
   }
   if (x.dropped) html += `<p class="muted small">근거 문장을 원문에서 찾지 못한 ${x.dropped}건은 제외했습니다.</p>`;
   $("cross-body").innerHTML = html;
@@ -560,13 +558,12 @@ function renderResult(d) {
   // (판정 카드의 '일부 검사를 하지 못했어요' 안내는 뺐다. 검사하지 못한 항목은 점검 결과에 '확인 불가'로 남는다)
   $("more").open = false;
 
-  // 점검 결과 트리: 처음엔 탐지된 항목만 보여 주고, '전체 항목 보기'를 체크하면 모든 검사 항목을 분류별로 펼친다.
+  // 점검 결과 트리: 분류(대메뉴)는 처음에 모두 접혀 있다. 처음엔 문제가 있는 분류만, '전체 항목 보기'를 체크하면 모든 분류가 나온다.
   lastResult = d;
   openCats.clear();
   openCheck = null;
   detailMode = false;
   $("report-detail").checked = false;
-  d.report.forEach((c) => openCats.add(c.id));
   renderReport();
 
   $("r-input").textContent = d.input_url;
@@ -602,7 +599,7 @@ function renderResult(d) {
     <div><span class="k">피싱 점수</span><span class="v">${d.score}점 (판정 기준: 경고 ${b.thresholds.caution}점 이상, 위험 ${b.thresholds.danger}점 이상 / 최대 100점)</span></div>
     <div><span class="k">점수 구성</span><span class="v">고위험 근거 +${b.strong}점, 저위험 근거 +${b.weak}점 (합계 ${b.weak_raw}점, 반영 상한 ${b.weak_cap}점), AI 검사 +${b.ai}점 (합계 ${b.ai_raw}점, 반영 상한 ${b.ai_cap}점), 안전 근거 −${b.safe}점</span></div>
     <div><span class="k">접속 결과</span><span class="v">${esc(ck.fetch)}</span></div>
-    <div><span class="k">도메인 생성일</span><span class="v">${esc(ck.domain_created)}</span></div>
+    <div><span class="k">사이트가 만들어진 날</span><span class="v">${esc(ck.domain_created)}</span></div>
     <div><span class="k">인증서</span><span class="v">${esc(ck.cert)}</span></div>
     <div><span class="k">Safe Browsing</span><span class="v">${esc(ck.safe_browsing)}</span></div>
     <div><span class="k">OpenPhish</span><span class="v">${esc(ck.phish_feed)}</span></div>

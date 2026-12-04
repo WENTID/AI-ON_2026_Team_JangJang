@@ -172,7 +172,7 @@ def test_fetch_failure_message_groups_ai_checks():
                             {"ai": "분석할 페이지 내용이 없음", "context": "페이지 없음", "cross_check": "x",
                              "domain_age": "도메인 등록일 확인 불가"}, trace, fetched=False)
     assert msgs[0] == "페이지에 접속하지 못해 페이지 내용·AI 검사를 하지 못했어요 (도메인을 찾을 수 없음 (x.example))"
-    assert msgs[1:] == ["도메인 등록일을 확인하지 못했어요"]
+    assert msgs[1:] == ["사이트가 만들어진 시기를 확인하지 못했어요"]
     assert failure_messages(set(), {}, {"error": None, "status": 200}, fetched=True) == []
 
 

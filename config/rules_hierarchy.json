@@ -37,22 +37,22 @@
           },
           "sections": [
             {"name": "사칭 판별", "checks": [
-              {"id": "ai_impersonation", "name": "AI 사칭 판별 (페이지가 내세우는 서비스 vs 실제 도메인)",
+              {"id": "ai_impersonation", "name": "유명 서비스를 흉내 낸 가짜 페이지 여부",
                "signals": ["ai_official_mismatch", "ai_impersonation", "ai_brand_mismatch", "ai_brand_claim"], "requires": "ai", "ok": "사칭 의심 없음",
                "one_liner": "유명 서비스를 내세우지만 운영 주체의 사이트가 아닙니다.",
                "actions": {"danger": "아이디·비밀번호·카드번호를 입력하지 마세요.", "caution": "공식 앱으로 접속하세요."}}
             ]},
-            {"name": "자율 영역", "checks": [
-              {"id": "cross_check", "name": "AI 독립 재검사 (AI가 스스로 찾은 의심 정황)", "signals": ["ai_cross_finding"],
+            {"name": "AI 추가 점검", "checks": [
+              {"id": "cross_check", "name": "AI가 추가로 찾은 수상한 점", "signals": ["ai_cross_finding"],
                "requires": "cross_check", "ok": "AI가 발견한 문제 없음",
                "one_liner": "AI가 페이지에서 의심스러운 점을 발견했습니다.",
                "actions": {"danger": "접속하지 말고, 개인정보를 입력하지 마세요.", "caution": "공식 앱이나 안내문의 기관을 통해 확인하세요.",
                            "safe": "의심스러운 내용이 보이면 개인정보를 입력하지 마세요."}}
             ]},
             {"name": "QR 안내문 비교", "checks": [
-              {"id": "context", "name": "QR 안내 목적과 페이지 목적 일치 여부",
+              {"id": "context", "name": "안내문 내용과 실제 페이지의 일치 여부",
                "signals": ["ai_context_mismatch", "ai_context_unclear"],
-               "requires": "context", "ok": "QR 안내 목적과 페이지 목적 일치",
+               "requires": "context", "ok": "안내문 내용과 실제 페이지가 맞음",
                "one_liner": "QR 안내문의 목적과 실제 페이지의 목적이 다릅니다.",
                "actions": {"danger": "덧붙인 스티커인지 살펴보고, 안내문의 기관에 직접 문의하세요.",
                            "caution": "안내문의 기관에 직접 확인하세요.",
@@ -78,28 +78,28 @@
             "caution": "주소를 공식 사이트 주소와 한 글자씩 비교해 보세요."
           },
           "sections": [
-            {"name": "피싱 신고 DB", "checks": [
-              {"id": "phishing_db", "name": "피싱 DB 조회", "signals": ["phishing_db"], "requires": "db",
-               "ok": "Google Safe Browsing·OpenPhish 피싱 목록에 없음"}
+            {"name": "신고 목록", "checks": [
+              {"id": "phishing_db", "name": "피싱 신고 목록 등록 여부", "signals": ["phishing_db"], "requires": "db",
+               "ok": "피싱 신고 목록에 없음"}
             ]},
-            {"name": "도메인", "checks": [
-              {"id": "brand_lookalike", "name": "유명 브랜드 유사 도메인", "signals": ["brand_lookalike"],
-               "ok": "유명 브랜드와 비슷한 주소가 아님"},
-              {"id": "domain_age", "name": "도메인 생성일", "signals": ["new_domain", "new_domain_brand"], "requires": "domain_age",
-               "ok": "최근에 만들어진 도메인이 아님"},
-              {"id": "tld", "name": "최상위 도메인", "signals": ["suspicious_tld"],
-               "ok": "악용이 잦은 최상위 도메인이 아님"}
+            {"name": "사이트 주소", "checks": [
+              {"id": "brand_lookalike", "name": "유명 사이트와 비슷하게 만든 주소", "signals": ["brand_lookalike"],
+               "ok": "유명 사이트를 흉내 낸 주소가 아님"},
+              {"id": "domain_age", "name": "사이트가 만들어진 시기", "signals": ["new_domain", "new_domain_brand"], "requires": "domain_age",
+               "ok": "최근에 새로 만든 사이트가 아님"},
+              {"id": "tld", "name": "주소 끝자리 (.com, .kr 등)", "signals": ["suspicious_tld"],
+               "ok": "악용이 잦은 주소 끝자리가 아님"}
             ]},
-            {"name": "주소 형태", "checks": [
-              {"id": "ip_host", "name": "IP 주소 접속", "signals": ["ip_host"],
-               "ok": "도메인 이름으로 접속함"},
-              {"id": "shortener", "name": "단축 URL 도착지", "signals": ["shortener_cross_domain", "shortener_new_domain"],
-               "requires": "shortener", "ok": "단축 URL이 같은 서비스로 연결됨"},
-              {"id": "url_structure", "name": "URL 구조 (길이·서브도메인·특수문자 등)",
+            {"name": "주소 모양", "checks": [
+              {"id": "ip_host", "name": "숫자로만 된 주소", "signals": ["ip_host"],
+               "ok": "이름이 있는 일반적인 주소"},
+              {"id": "shortener", "name": "줄인 주소의 실제 도착지", "signals": ["shortener_cross_domain", "shortener_new_domain"],
+               "requires": "shortener", "ok": "줄인 주소가 같은 서비스로 연결됨"},
+              {"id": "url_structure", "name": "주소 모양 (길이·기호)",
                "signals": ["long_url", "many_subdomains", "encoded_chars", "at_symbol", "many_params", "punycode"],
                "ok": "특이 사항 없음"},
-              {"id": "hosting", "name": "무료 호스팅 주소", "signals": ["hosting_platform", "hosting_sensitive_form"],
-               "ok": "무료 호스팅·웹빌더 주소가 아님"}
+              {"id": "hosting", "name": "누구나 무료로 만들 수 있는 주소", "signals": ["hosting_platform", "hosting_sensitive_form"],
+               "ok": "누구나 무료로 만들 수 있는 주소가 아님"}
             ]}
           ]
         },
@@ -115,17 +115,17 @@
             "caution": "정보 입력은 공식 앱에서 하세요."
           },
           "sections": [
-            {"name": "입력 폼", "checks": [
-              {"id": "brand_form", "name": "브랜드·도메인 불일치 입력 폼", "signals": ["brand_form_mismatch"],
-               "requires": "page", "ok": "브랜드를 내세워 정보를 입력받는 폼 없음"},
-              {"id": "form_target", "name": "입력 정보 전송 위치", "signals": ["form_posts_elsewhere"],
-               "requires": "page", "ok": "다른 도메인으로 보내는 입력 폼 없음"}
+            {"name": "정보 입력 칸", "checks": [
+              {"id": "brand_form", "name": "다른 회사 이름을 내건 정보 입력 칸", "signals": ["brand_form_mismatch"],
+               "requires": "page", "ok": "다른 회사 이름을 내걸고 정보를 입력받는 칸 없음"},
+              {"id": "form_target", "name": "입력한 정보가 보내지는 곳", "signals": ["form_posts_elsewhere"],
+               "requires": "page", "ok": "입력한 정보를 다른 곳으로 보내지 않음"}
             ]},
-            {"name": "연결 보안", "checks": [
-              {"id": "https", "name": "암호화 연결 (https)", "signals": ["http", "http_sensitive_form"],
-               "ok": "https 암호화 연결"},
-              {"id": "cert", "name": "인증서", "notices": ["cert_error"], "requires": "cert",
-               "ok": "정상 인증서"}
+            {"name": "연결 보호", "checks": [
+              {"id": "https", "name": "주고받는 정보의 암호 보호", "signals": ["http", "http_sensitive_form"],
+               "ok": "주고받는 정보가 암호로 보호됨"},
+              {"id": "cert", "name": "사이트 보안 인증서", "notices": ["cert_error"], "requires": "cert",
+               "ok": "정상 보안 인증서"}
             ]}
           ]
         },
@@ -142,11 +142,11 @@
             "safe": "앱은 공식 앱 마켓에서만 설치하세요."
           },
           "sections": [
-            {"name": "파일·악성코드", "checks": [
-              {"id": "download", "name": "실행 파일 다운로드", "signals": ["download"],
+            {"name": "파일·악성 프로그램", "checks": [
+              {"id": "download", "name": "프로그램·앱 설치 파일 다운로드", "signals": ["download"],
                "ok": "파일 다운로드로 연결되지 않음"},
-              {"id": "malware_db", "name": "악성코드 DB 조회", "notices": ["malware_db"], "requires": "db",
-               "ok": "악성·원치 않는 소프트웨어 목록에 없음"}
+              {"id": "malware_db", "name": "악성 프로그램 배포 목록 등록 여부", "notices": ["malware_db"], "requires": "db",
+               "ok": "악성 프로그램 배포 목록에 없음"}
             ]}
           ]
         },
@@ -158,9 +158,9 @@
           "title": "안전 근거",
           "sections": [
             {"name": "", "checks": [
-              {"id": "trusted_site", "name": "신뢰 사이트 목록", "signals": ["trusted_site"], "requires": "whitelist",
-               "ok": "목록에 없음"},
-              {"id": "valid_cert", "name": "정상 인증서", "signals": ["valid_cert"], "requires": "cert",
+              {"id": "trusted_site", "name": "널리 알려진 사이트 여부", "signals": ["trusted_site"], "requires": "whitelist",
+               "ok": "널리 알려진 사이트 목록에 없음"},
+              {"id": "valid_cert", "name": "정상 보안 인증서", "signals": ["valid_cert"], "requires": "cert",
                "ok": "해당 없음"}
             ]}
           ]

@@ -51,11 +51,11 @@ def find_lookalike(host: str) -> dict | None:
                 # 같은 이름에 다른 최상위 도메인 (예: naver.co, kbstar.net)
                 return {"brand": brand, "official": official, "how": f"{official}과 이름이 같지만 다른 주소({reg})"}
             if norm == kw or _edit_distance(label, kw) <= (1 if len(kw) < 8 else 2):
-                return {"brand": brand, "official": official, "how": f"{official}과 비슷한 도메인({reg})"}
+                return {"brand": brand, "official": official, "how": f"{official}과 비슷한 주소({reg})"}
             if kw in tokens:
-                return {"brand": brand, "official": official, "how": f"주소에 '{kw}'가 들어 있지만 공식 도메인({official})이 아님"}
+                return {"brand": brand, "official": official, "how": f"주소에 '{kw}'가 들어 있지만 공식 주소({official})가 아님"}
             if len(kw) >= 6 and kw in label:
-                return {"brand": brand, "official": official, "how": f"도메인에 '{kw}'를 포함하지만 공식 도메인({official})이 아님"}
+                return {"brand": brand, "official": official, "how": f"주소 이름에 '{kw}'가 들어 있지만 공식 주소({official})가 아님"}
     return None
 
 

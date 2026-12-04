@@ -665,7 +665,7 @@ function setupGo(d, { auto }) {
   const url = goUrl(d);
   const safe = canAutoGo(d);
   $("go").hidden = !url;
-  $("go").textContent = d.verdict === "safe" ? "페이지로 이동" : "그래도 이동하기";
+  $("go").textContent = d.verdict === "danger" ? "위험 페이지 이동" : "페이지 이동";  // 버튼 문구는 명사형
   // 안전이면 '이동'을, 그 밖에는 '다른 QR 검사'를 눈에 띄는 버튼으로 둔다.
   $("go").className = `btn ${safe ? "primary" : "ghost"}`;
   $("again").className = `btn ${safe && url ? "ghost" : "primary"}`;

@@ -158,6 +158,10 @@ body.on-result.counting .help-fab { bottom: 140px; }  /* 자동 이동 안내 �
 .more > summary { list-style: none; text-align: center; padding: 13px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 1px 2px rgba(15, 23, 42, .04); color: var(--navy-2); font-size: .95rem; font-weight: 600; margin: 0 0 12px; cursor: pointer; }
 .more > summary::-webkit-details-marker { display: none; }
 .more > summary:hover { border-color: #cbd5e1; }
+/* 펼치면 옅은 회색 받침 위에 흰 상자들이 놓인다 → 상자끼리, 그리고 화면의 다른 부분과 구분된다 */
+.more[open] { background: #e9eef5; border-radius: 20px; padding: 10px; }
+.more[open] > summary { margin-bottom: 10px; border-color: transparent; }
+.more[open] > .block:last-child { margin-bottom: 0; }
 .more > summary::after { content: " ▾"; }
 .more[open] > summary::after { content: " ▴"; }
 /* 위험도 (100점 만점 표시) */
@@ -210,8 +214,8 @@ body.on-result.counting .help-fab { bottom: 140px; }  /* 자동 이동 안내 �
 /* 실패한 검사 사유 (결과 카드·점검 결과 트리) */
 .check-why { display: block; margin-top: 2px; font-size: .78rem; color: var(--muted); font-weight: 400; }
 
-.block { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; margin-bottom: 10px; }
-.block h2 { font-size: .98rem; font-weight: 700; margin: 0 0 8px; display: flex; align-items: center; gap: 8px; }
+.block { background: var(--card); border-radius: 14px; padding: 16px 18px; margin-bottom: 10px; }
+.block h2 { font-size: .98rem; font-weight: 700; margin: 0 0 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 8px; }  /* 상자 제목 아래 선 */
 .block h3 { font-size: .95rem; margin: 16px 0 8px; }
 .pill { font-size: .72rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--primary-bg); color: var(--primary); }
 .urls > div, .kv > div { display: flex; gap: 12px; padding: 9px 0; font-size: .92rem; }
@@ -232,7 +236,8 @@ details summary { cursor: pointer; color: var(--primary); margin: 8px 0 4px; fon
 .details summary { color: var(--text); font-weight: 700; margin: 0; }
 
 .compare { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: stretch; }
-.cmp { background: var(--soft); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 2px; }
+.cmp { background: var(--soft); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 4px; }
+.cmp .k { flex: none; }  /* .k 의 너비 110px 설정이 세로 배치에서는 높이로 먹어 칸이 길쭉해지던 것 방지 */
 .vs { align-self: center; font-weight: 900; color: var(--muted); }
 .chain { padding-left: 18px; margin: 4px 0; }
 .thumb { width: 100%; border-radius: 10px; border: 1px solid var(--line); margin-top: 8px; }

@@ -165,25 +165,24 @@ body.on-result.counting .help-fab { bottom: 140px; }  /* 자동 이동 안내 �
 .report-head h2 { font-size: 1.1rem; margin: 0; }
 .only { font-size: .82rem; color: var(--muted); display: flex; align-items: center; gap: 4px; }
 #report-sum { margin: 2px 2px 6px; }
-.cat { margin-top: 14px; }  /* 막대가 칸 위아래로 5px씩 나오므로 간격을 넉넉히 */
-/* 분류(대메뉴): 펼친 두루마리 모양. 왼쪽의 곧은 막대(축)가 상태 색(위험·주의·이상 없음)을 나타내고 칸보다 위아래로 조금 길다.
-   칸 바탕에는 같은 계열의 아주 옅은 색을 깐다 → 접힌 채로도 어디를 눌러야 할지 보인다 */
-.cat-head { --bar: #a3a7f3; --tint: #ececff; position: relative; display: flex; align-items: center; gap: 8px; margin-left: 3px; width: calc(100% - 3px);
-  padding: 15px 14px 15px 20px; border: 1px solid color-mix(in srgb, var(--bar) 22%, transparent); border-left: 0; border-radius: 0 12px 12px 0;
-  background: var(--tint); font: inherit; color: var(--text); cursor: pointer; text-align: left; }
-.cat-head::before { content: ""; position: absolute; left: -3px; top: -5px; bottom: -5px; width: 9px; border-radius: 2px; background: var(--bar); }
-.cat-head:hover { filter: brightness(.985); }
-.cat-head.st-danger { --bar: #f2697a; --tint: #ffe3e6; }
-.cat-head.st-caution { --bar: #f8b84a; --tint: #fff0cc; }
-.cat-head.st-safe { --bar: #45cf95; --tint: #dbf7e8; }
-/* 색은 파스텔톤 3가지(위험·주의·이상 없음)만 쓰고, 그 밖(확인 못 함·해당 없음·안전 근거)은 기본값인 연보라로 통일한다 */
-/* 대메뉴 안의 배지는 흰 바탕으로: 옅은 색 바탕 위에 또 옅은 색 배지가 겹치면 탁해 보인다 */
-.cat-head .badge { background: #fff; border: 0; }
-.cat-head .badge.unknown::before { background: #8286e6; }
+.cat { margin-top: 10px; }
+/* 분류(대메뉴): 흰 카드 + 가는 테두리. 색은 넓은 면에 칠하지 않고 왼쪽 아이콘 칸에만 쓴다.
+   (칸 전체를 색으로 채우고 굵은 색 막대를 두면 예전 웹의 알림 상자처럼 보인다)
+   상태 색은 3가지(위험·주의·이상 없음)만, 그 밖(확인 못 함·해당 없음·안전 근거)은 기본값인 연보라 */
+.cat-head { --tint: #ececff; --ink: #6468d8; width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px 12px 12px;
+  border: 1px solid var(--line); border-radius: 16px; background: var(--card); box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+  font: inherit; color: var(--text); cursor: pointer; text-align: left; transition: border-color .15s, box-shadow .15s; }
+.cat-head:hover { border-color: #cbd5e1; box-shadow: 0 2px 8px rgba(15, 23, 42, .06); }
+.cat-head[aria-expanded="true"] { border-color: color-mix(in srgb, var(--ink) 45%, #fff); }
+.cat-head .cat-icon { flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--tint); display: grid; place-items: center; }
+.cat-head .cat-icon svg { stroke: var(--ink); }
+.cat-head.st-danger { --tint: #ffe3e6; --ink: #e5484d; }
+.cat-head.st-caution { --tint: #fff0cc; --ink: #d48806; }
+.cat-head.st-safe { --tint: #dbf7e8; --ink: #16a34a; }
 .cat-icon svg { width: 22px; height: 22px; display: block; fill: none; stroke: var(--navy); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.cat-name { flex: 1; font-size: 1.08rem; font-weight: 900; }
+.cat-name { flex: 1; font-size: 1.04rem; font-weight: 700; letter-spacing: -.01em; }
 .cat-count { font-size: .78rem; color: var(--muted); }
-.chev { color: var(--muted); font-size: .8rem; }
+.chev { color: #94a3b8; font-size: .8rem; }
 .cat-head.static { cursor: default; }
 /* 'AI 분석' 분류 맨 위: 판정 카드에서 옮겨 온 대표 근거 문장 */
 .cat-note { margin: 8px 0 2px 14px; padding: 12px 14px; border-radius: 12px; background: var(--primary-bg); color: var(--text); font-size: .92rem; font-weight: 500; line-height: 1.5; word-break: keep-all; }

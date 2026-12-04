@@ -356,7 +356,7 @@ function renderReport() {
       <span class="cat-name">${esc(c.short)}</span>
       ${shown ? `<span class="cat-count">${shown}건</span>` : ""}
       ${badge(c.status)}`;
-    html += `<div class="cat"><button class="cat-head" data-cat="${c.id}" aria-expanded="${open}">${headInner}<span class="chev">${open ? "▴" : "▾"}</span></button>`;
+    html += `<div class="cat"><button class="cat-head st-${c.status}" data-cat="${c.id}" aria-expanded="${open}">${headInner}<span class="chev">${open ? "▴" : "▾"}</span></button>`;
     if (open) {
       if (c.id === "ai_analysis" && aiNote) html += `<p class="cat-note"><span class="pill">AI</span> ${esc(aiNote)}</p>`;
       c.sections.forEach((s) => {

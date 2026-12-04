@@ -165,14 +165,18 @@ body.on-result.counting .help-fab { bottom: 140px; }  /* 자동 이동 안내 �
 .report-head h2 { font-size: 1.1rem; margin: 0; }
 .only { font-size: .82rem; color: var(--muted); display: flex; align-items: center; gap: 4px; }
 #report-sum { margin: 2px 2px 6px; }
-.cat { margin-top: 8px; }
-/* 분류(대메뉴): 흰 바탕 + 옅은 테두리. 왼쪽 색 띠가 그 분류의 상태(위험·주의·이상 없음)를 알려 준다 → 접힌 채로도 어디를 눌러야 할지 보인다 */
-.cat-head { --stripe: var(--box-line); width: 100%; display: flex; align-items: center; gap: 8px; padding: 15px 14px 15px 19px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); box-shadow: inset 5px 0 0 var(--stripe); font: inherit; color: var(--text); cursor: pointer; text-align: left; }
-.cat-head:hover, .cat-head[aria-expanded="true"] { background: var(--soft); }
-.cat-head.st-danger { --stripe: var(--danger); }
-.cat-head.st-caution { --stripe: var(--caution); }
-.cat-head.st-safe { --stripe: var(--safe); }
-.cat-head.st-unknown { --stripe: #64748b; }
+.cat { margin-top: 14px; }  /* 막대가 칸 위아래로 5px씩 나오므로 간격을 넉넉히 */
+/* 분류(대메뉴): 펼친 두루마리 모양. 왼쪽의 곧은 막대(축)가 상태 색(위험·주의·이상 없음)을 나타내고 칸보다 위아래로 조금 길다.
+   칸 바탕에는 같은 계열의 아주 옅은 색을 깐다 → 접힌 채로도 어디를 눌러야 할지 보인다 */
+.cat-head { --bar: #94a3b8; --tint: var(--soft); position: relative; display: flex; align-items: center; gap: 8px; margin-left: 3px; width: calc(100% - 3px);
+  padding: 15px 14px 15px 20px; border: 1px solid color-mix(in srgb, var(--bar) 22%, transparent); border-left: 0; border-radius: 0 12px 12px 0;
+  background: var(--tint); font: inherit; color: var(--text); cursor: pointer; text-align: left; }
+.cat-head::before { content: ""; position: absolute; left: -3px; top: -5px; bottom: -5px; width: 9px; border-radius: 2px; background: var(--bar); }
+.cat-head:hover, .cat-head[aria-expanded="true"] { filter: brightness(.975); }
+.cat-head.st-danger { --bar: var(--danger); --tint: var(--danger-bg); }
+.cat-head.st-caution { --bar: var(--caution); --tint: var(--caution-bg); }
+.cat-head.st-safe { --bar: var(--safe); --tint: var(--safe-bg); }
+.cat-head.st-unknown { --bar: #64748b; --tint: #eef2f6; }
 .cat-icon svg { width: 22px; height: 22px; display: block; fill: none; stroke: var(--navy); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .cat-name { flex: 1; font-size: 1.08rem; font-weight: 900; }
 .cat-count { font-size: .78rem; color: var(--muted); }

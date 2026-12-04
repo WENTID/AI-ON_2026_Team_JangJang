@@ -22,7 +22,7 @@ from .urls import InvalidUrl, normalize_input
 STATIC = Path(__file__).resolve().parent.parent / "static"
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
 
-app = FastAPI(title="QR 피싱 분석기")
+app = FastAPI(title="아울아이")
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 

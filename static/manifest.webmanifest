@@ -1,6 +1,6 @@
 {
-  "name": "QR 피싱 분석기",
-  "short_name": "QR 피싱 분석기",
+  "name": "아울아이",
+  "short_name": "아울아이",
   "description": "QR코드 링크를 분석해 피싱 여부를 판정합니다.",
   "lang": "ko",
   "start_url": "/",

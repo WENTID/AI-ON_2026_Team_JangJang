@@ -1,4 +1,4 @@
-# QR 피싱 분석기 (팀 장장 · AI:ON 2026)
+# 아울아이 (Owl Eye) — QR 피싱 분석기 (팀 장장 · AI:ON 2026)
 
 QR코드에 담긴 링크가 **피싱 사이트인지** 판정하는 웹 서비스입니다.
 규칙 기반 점수(신호 등급·안전 신호 감점·조합 규칙)에 **AI 페이지 사칭 판별**을 신호 하나로 더해 판정합니다.
@@ -68,7 +68,7 @@ copy .env.example .env      # 그다음 .env 파일을 열어 API 키 두 개를
 
 **로컬(PC, Chrome/Edge)에서 확인**
 1. 서버 실행 후 <http://localhost:8000> 접속 → `F12`(개발자도구) → **Application** 탭
-2. **Manifest**: 이름 "QR 피싱 분석기", 아이콘 3개(192·512·maskable), Display `standalone`이 보이고 경고가 없으면 정상
+2. **Manifest**: 이름 "아울아이", 아이콘 3개(192·512·maskable), Display `standalone`이 보이고 경고가 없으면 정상
 3. **Service workers**: `http://localhost:8000/` 범위에 `sw.js`가 **activated and is running** 이면 정상
 4. **Storage → Cache storage → `qr-shell-v1`**: `/`, `app.js`, `style.css`, 아이콘 등 화면 파일만 있고 **`/api/...` 항목이 없어야** 정상
 5. 검사를 한 번 실행한 뒤 **Network** 탭에서 `analyze` 요청의 Size 칸이 `(ServiceWorker)`나 `(disk cache)`가 아니라 실제 바이트 수로 나오면 캐시를 거치지 않은 것

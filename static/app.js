@@ -1,4 +1,4 @@
-// QR 피싱 분석기 화면 동작
+// 아울아이(QR 피싱 분석기) 화면 동작
 const $ = (id) => document.getElementById(id);
 const views = ["input-view", "loading-view", "result-view"];
 const show = (id) => {

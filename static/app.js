@@ -81,6 +81,30 @@ function countUp(el, to, ms = 800) {
   el._done = setTimeout(() => { cancelAnimationFrame(el._raf); el.textContent = to; }, delay + ms + 100);
 }
 
+// ---------- 서버 요청 공통 ----------
+// 서버에 연결 자체가 안 되면 브라우저는 "Failed to fetch"라는 영어 오류만 준다.
+// (서버가 잠들었다 깨는 중·다시 배포되는 중·인터넷이 잠깐 끊긴 경우)
+// 그래서 3초 뒤 한 번 더 시도하고, 그래도 안 되면 무엇을 하면 되는지 한국어로 안내한다.
+const NET_ERROR = "서버에 연결하지 못했어요. 인터넷 연결을 확인하고 잠시 후 다시 시도해 주세요.";
+const SERVER_BUSY = "서버가 잠시 응답하지 않아요. 1분쯤 뒤에 다시 시도해 주세요.";
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function callApi(path, options, failMsg) {
+  let res;
+  for (let attempt = 0; ; attempt++) {
+    try { res = await fetch(path, options); break; }
+    catch (e) {
+      if (attempt >= 1) throw new Error(NET_ERROR);
+      await sleep(3000);
+    }
+  }
+  let data = null;
+  try { data = await res.json(); } catch (e) { /* 서버 앞단이 JSON이 아닌 오류 화면을 준 경우 */ }
+  if (data === null) throw new Error(res.ok ? failMsg : SERVER_BUSY);
+  if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : failMsg);
+  return data;
+}
+
 // ---------- 분석 요청 ----------
 async function analyze(url, imageId = null) {
   stopCamera();
@@ -89,20 +113,19 @@ async function analyze(url, imageId = null) {
   window.scrollTo({ top: 0 });
   const stopLoadingText = startLoadingText();
   try {
-    const res = await fetch("/api/analyze", {
+    const data = await callApi("/api/analyze", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ url, image_id: imageId }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || "분석에 실패했습니다.");
+    }, "분석에 실패했습니다.");
     renderResult(data);
     saveResult(data);
     show("result-view");
     setupGo(data, { auto: true });
   } catch (e) {
     show("input-view");
-    setMsg(e.message);
+    // 검사를 시작할 때 카메라를 껐으므로, 다시 찍으려면 카메라 버튼을 눌러야 한다는 것도 알려 준다.
+    setMsg(`${e.message} 다시 검사하려면 카메라 버튼을 누르거나 '다른 방법으로 검사'를 이용하세요.`);
   } finally {
     stopLoadingText();
   }
@@ -112,10 +135,7 @@ async function uploadImage(blob, decode) {
   const fd = new FormData();
   fd.append("file", blob, "image.jpg");
   fd.append("decode", decode ? "true" : "false");
-  const res = await fetch("/api/image", { method: "POST", body: fd });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.detail || "이미지를 처리하지 못했습니다.");
-  return data;
+  return callApi("/api/image", { method: "POST", body: fd }, "이미지를 처리하지 못했습니다.");
 }
 
 // ---------- URL 직접 입력 ----------

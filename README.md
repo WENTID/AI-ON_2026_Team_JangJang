@@ -62,6 +62,7 @@ copy .env.example .env      # 그다음 .env 파일을 열어 API 키 두 개를
 
 이 서비스는 **PWA(설치형 웹앱)** 입니다. 기능은 웹과 같고, 홈 화면 아이콘으로 주소창 없이 전체 화면으로 열립니다.
 - `static/manifest.webmanifest`: 앱 이름·아이콘·전체 화면 설정 (브라우저가 "설치 가능한 앱"으로 인식)
+- 아이콘 그림을 바꾸려면 원본 `static/icons/src/owleye_icon.png`을 교체하고 `.\.venv\Scripts\python scripts\make_icons.py`를 실행 (크기별 아이콘 4개를 다시 만듦)
 - `static/sw.js` (서버 주소 `/sw.js`): 서비스워커. 화면 파일만 "네트워크 우선, 실패하면 캐시"로 저장. `/api/*`와 외부 도메인(jsQR, 구글 폰트)은 캐시하지 않음
 - 화면 파일 목록을 바꾸면 `sw.js`의 `VERSION`을 올립니다. (옛 캐시는 자동 삭제)
 - 서비스워커·카메라는 `localhost` 또는 `https` 주소에서만 동작합니다.

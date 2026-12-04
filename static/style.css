@@ -26,7 +26,7 @@ a { color: inherit; }
 .topbar { position: sticky; top: 0; z-index: 10; height: 56px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between;
   background: #fff; color: var(--text); border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 8px; text-decoration: none; font-weight: 700; }
-.logo { width: 26px; height: 26px; color: var(--primary); }
+.logo { width: 38px; height: 38px; border-radius: 9px; }  /* 그림이 세밀해서 예전 방패 로고(26px)보다 크게 */
 
 /* ---------- 본문 ---------- */
 main { max-width: 480px; margin: 0 auto; padding: 8px 20px 40px; }

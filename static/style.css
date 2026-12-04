@@ -58,12 +58,17 @@ main { max-width: 480px; margin: 0 auto; padding: 8px 20px 40px; }
 .btn:active { transform: scale(.98); }
 .btn.wide { width: 100%; padding: 17px; margin-top: 6px; }
 /* 결과 화면 아래에 붙어 따라오는 버튼 영역 (스크롤해도 항상 보임) */
-.bottom-bar { position: sticky; bottom: 0; z-index: 5; margin: 6px -16px -16px; padding: 18px 16px 20px; border-radius: 0 0 24px 24px;
+.bottom-bar { position: sticky; bottom: 0; z-index: 5; margin: 6px -16px -16px; padding: 16px 16px 16px; border-radius: 0 0 24px 24px;
   background: linear-gradient(rgba(255,255,255,0), #fff 28%); }
 .bottom-bar .btn.wide { margin-top: 0; }
 /* 하단 버튼 두 개(다른 QR 검사 / 페이지로 이동)와 자동 이동 안내 줄 */
 .bar-row { display: flex; gap: 10px; }
-.bar-row .btn { flex: 1; padding: 17px 12px; }
+.bar-row .btn { flex: 1; padding: 13px 12px; border-radius: 14px; font-size: .96rem; font-weight: 600; }
+/* 결과 화면 아래 버튼: 대메뉴와 같은 결(흰 바탕·가는 테두리)에 맞춘다. 강조 버튼은 짙은 남색, 보조 버튼은 흰 바탕 */
+.bar-row .btn.primary { background: var(--navy); color: #fff; }
+.bar-row .btn.primary:hover { background: #1e293b; }
+.bar-row .btn.ghost { background: var(--card); color: var(--navy-2); border: 1px solid #cbd5e1; }
+.bar-row .btn.ghost:hover { background: var(--soft); }
 .btn.ghost { background: var(--primary-bg); color: var(--primary); }
 .btn.ghost:hover { background: #d5dff7; }
 .go-note { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 10px; font-weight: 700; color: var(--safe); }
@@ -215,11 +220,11 @@ body.on-result.counting .help-fab { bottom: 140px; }  /* 자동 이동 안내 �
 .check-why { display: block; margin-top: 2px; font-size: .78rem; color: var(--muted); font-weight: 400; }
 
 .block { background: var(--card); border-radius: 14px; padding: 16px 18px; margin-bottom: 10px; }
-.block h2 { font-size: .98rem; font-weight: 700; margin: 0 0 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 8px; }  /* 상자 제목 아래 선 */
+.block h2 { font-size: .98rem; font-weight: 700; margin: 0 0 12px; padding-bottom: 10px; border-bottom: 1px solid #c3cddb; display: flex; align-items: center; gap: 8px; }  /* 상자 제목 아래 선 */
 .block h3 { font-size: .95rem; margin: 16px 0 8px; }
 .pill { font-size: .72rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--primary-bg); color: var(--primary); }
 .urls > div, .kv > div { display: flex; gap: 12px; padding: 9px 0; font-size: .92rem; }
-.urls > div + div, .kv > div + div { border-top: 1px solid var(--line); }  /* 줄 사이는 가는 선으로만 구분 */
+.urls > div + div, .kv > div + div { border-top: 1px solid #d3dbe6; }  /* 줄 사이는 가는 선으로만 구분 */
 .k { flex: 0 0 110px; color: var(--muted); font-size: .88rem; }
 .v { flex: 1; min-width: 0; }
 
@@ -352,8 +357,8 @@ body.on-result .help-panel { bottom: 164px; height: min(calc(100svh - 236px), 66
 .ctx-text pre { white-space: pre-wrap; background: var(--soft); border-radius: 10px; padding: 10px; margin: 6px 0 0; font-family: inherit; }
 
 /* AI 교차 분석 (2차) */
-.cross { margin-top: 14px; padding-top: 12px; border-top: 1px dashed #e3e6ee; }
+.cross { margin-top: 14px; padding-top: 12px; border-top: 1px solid #c3cddb; }
 .cross h3 { margin: 0 0 2px; font-size: .95rem; }
-.cross-item { padding: 8px 0; border-bottom: 1px solid #f0f1f4; }
+.cross-item { padding: 8px 0; border-bottom: 1px solid #d3dbe6; }
 .cross-item p { margin: 2px 0; }
 .cross-item .k { display: inline-block; min-width: 3.2em; color: var(--muted); font-size: .8rem; }

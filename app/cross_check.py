@@ -168,7 +168,7 @@ def _ask(image_id: str | None, notice_text: str | None, page_info: dict, wait: b
             if attempt == 0 and ai_judge._is_temporary(e):
                 time.sleep(2)
                 continue
-            return {"status": "error", "error": f"자율 영역 검사 실패 ({type(e).__name__})"}
+            return {"status": "error", "error": ai_judge.explain_error(e)}
     out = {"status": "ok", "findings": result["findings"][: _cfg()["max_findings"]]}
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")

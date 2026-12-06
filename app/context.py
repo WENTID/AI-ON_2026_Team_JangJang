@@ -76,7 +76,7 @@ def _gemini_match(state: dict) -> dict:
                                                seed=cfg.get("seed", 0), candidate_count=1))
         r = _GeminiMatch.model_validate_json(resp.text).model_dump(mode="json")
     except Exception as e:  # noqa: BLE001
-        return {"status": "error", "error": f"Gemini 판정 실패 ({type(e).__name__})"}
+        return {"status": "error", "error": ai_judge.explain_error(e)}
     out = {"status": "ok", "choice": r["match"], "reason": r["reason"]}
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")

@@ -16,6 +16,7 @@ AI에게 '피싱이냐'를 묻지 않는다. 규칙으로 알 수 없는 '의미
 """
 import hashlib
 import json
+import logging
 import threading
 import time
 from collections import deque
@@ -120,6 +121,28 @@ def _is_temporary(e: Exception) -> bool:
     return isinstance(e, (httpx.TimeoutException, TimeoutError))
 
 
+def explain_error(e: Exception) -> str:
+    """AI 호출이 실패한 이유를 화면에 보여 줄 쉬운 말로 바꾼다. 자세한 원문은 서버 기록(로그)에 남긴다.
+    (예전에는 'ClientError' 같은 오류 이름만 보여 줘서, 키가 틀린 것인지 한도를 넘은 것인지 알 수 없었다)"""
+    from google.genai import errors
+    import httpx
+    code = getattr(e, "code", None)
+    logging.getLogger("uvicorn.error").warning("AI 호출 실패: %s (코드 %s) %s", type(e).__name__, code, str(e)[:300])
+    if isinstance(e, errors.ClientError):
+        if code == 429:
+            return "AI 사용 한도를 넘음, 잠시 뒤 다시 검사해 주세요"
+        if code in (400, 401, 403):
+            return f"서버의 AI 연결 설정 문제, API 키 확인 필요 (코드 {code})"
+        if code == 404:
+            return "서버에 설정된 AI 모델을 찾을 수 없음 (코드 404)"
+        return f"AI가 요청을 거절함 (코드 {code})"
+    if isinstance(e, errors.ServerError):
+        return "AI 서버가 일시적으로 응답하지 않음, 잠시 뒤 다시 검사해 주세요"
+    if isinstance(e, (httpx.TimeoutException, TimeoutError)):
+        return "AI 응답이 늦어 시간 초과, 다시 검사해 주세요"
+    return f"AI 응답을 읽지 못함 ({type(e).__name__})"
+
+
 def _url_cache_path(url: str, model: str):
     key = hashlib.sha1(json.dumps([PROMPT_VERSION, model, url], ensure_ascii=False).encode("utf-8")).hexdigest()
     return config.DATA_DIR / "ai_cache" / "url" / f"{key}.json"
@@ -200,7 +223,7 @@ def judge_page(page: dict, actual_domain: str, *, wait: bool = False, url: str |
                 time.sleep(delays[attempt])
                 _limiter.acquire(cfg["max_requests_per_minute"], wait=True)
                 continue
-            return {"status": "error", "model": model, "error": f"AI 분석 불가 ({type(e).__name__})"}
+            return {"status": "error", "model": model, "error": explain_error(e)}
 
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")

@@ -108,7 +108,7 @@ def _read(image_id: str) -> dict:
             if attempt == 0 and ai_judge._is_temporary(e):
                 time.sleep(2)
                 continue
-            return {"status": "error", "error": f"안내문 읽기 실패 ({type(e).__name__})"}
+            return {"status": "error", "error": ai_judge.explain_error(e)}
     out = {"status": "ok", "model": model, "seconds": round(time.perf_counter() - start, 2), "result": result}
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")

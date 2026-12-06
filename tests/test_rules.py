@@ -374,6 +374,8 @@ def test_official_mismatch_kill_switch(monkeypatch):
     # 민감 정보 요구가 없어도(운영 주체 아님, 강한 신호) 발동한다 (A안)
     sig, kill = _official({**ai, "requested_info": []}, "marketmaestroovip.in")
     assert sig["id"] == "ai_brand_mismatch" and kill["id"] == "ai_official_mismatch"
+    # (12/7) 회사가 따로 쓰는 진짜 주소로 보이면(own_site) 발동하지 않는다
+    assert official_mismatch_signal({**ai, "requested_info": []}, "marketmaestroovip.in", sig, own_site=True) is None
     # 공식 주소가 목록에 없으면(AI가 지어낸 주소일 수 있음) 발동하지 않고 점수로만 반영
     sig, kill = _official({**ai, "claimed_service": "Tiny Shop", "official_domain_guess": "tinyshop-official.com"}, "tiny-deals.net")
     assert sig is not None and kill is None
@@ -498,3 +500,26 @@ def test_qr_decode_multiple_qrs_largest_first():
     # QR이 여러 개면 모두 돌려주고, 사진에서 큰 것부터 나온다.
     big, small = "https://example.com/big", "https://example.com/small"
     assert decode_image(_poster_with_qrs(1600, 1200, [(small, 150, 100, 100), (big, 400, 900, 500)])) == [big, small]
+
+
+def test_company_side_domain_is_not_kill_switch(monkeypatch):
+    """회사가 교육·행사용으로 따로 쓰는 진짜 주소의 안내 페이지는 킬 스위치가 아니라 점수로만 반영한다. (12/7 오탐: ssra.kr)
+    조건: 입력받는 정보가 전혀 없음 + 만든 지 1년 넘은 자체 도메인. 하나라도 어긋나면 그대로 킬 스위치."""
+    from app import ai_judge, config
+    monkeypatch.setattr(config, "whitelist", lambda: frozenset({"skshieldus.com"}))
+    ai = {"claimed_service": "SK쉴더스 루키즈", "page_purpose": "교육과정 안내", "requested_info": [],
+          "official_domain_guess": "skshieldus.com", "domain_matches_service": False, "confidence": 0.9, "reason": ""}
+    monkeypatch.setattr(ai_judge, "judge_page", lambda *a, **k: {"status": "ok", "model": "test", "result": ai})
+    info = "<html><title>SK쉴더스 루키즈</title><body>교육과정 안내</body></html>"
+
+    def kills(url, html, created):
+        r = analyze(fake_snapshot(url, html, created=created), use_db=False, use_whitelist=False)
+        return [k["id"] for k in r["kill_switches"]], [x["id"] for x in r["risk_reasons"]]
+    assert kills("https://ssra.kr/", info, "2023-05-07T00:00:00Z") == ([], ["ai_brand_mismatch"])
+    # 새로 만든 도메인이면 그대로 킬 스위치
+    assert kills("https://ssra.kr/", info, None)[0] == ["ai_official_mismatch"]
+    # 입력란이 있으면 그대로 킬 스위치
+    form = info.replace("교육과정 안내", '<form><input name="email" placeholder="이메일"></form>')
+    assert kills("https://ssra.kr/", form, "2023-05-07T00:00:00Z")[0] == ["ai_official_mismatch"]
+    # 무료 호스팅 주소면 그대로 킬 스위치
+    assert kills("https://ssra.pages.dev/", info, "2015-01-01T00:00:00Z")[0] == ["ai_official_mismatch"]

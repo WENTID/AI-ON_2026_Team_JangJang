@@ -96,15 +96,23 @@ def ai_signal(result: dict, final_host: str) -> tuple[dict | None, str]:
                        source="AI 판단"), "공식 도메인 아님"
 
 
-def official_mismatch_signal(result: dict, final_host: str, sig: dict | None) -> dict | None:
+def official_mismatch_signal(result: dict, final_host: str, sig: dict | None, own_site: bool = False) -> dict | None:
     """공식 주소 대조(12/4 팀 결정, 킬 스위치). 사칭 판별의 하위 단계로 모든 입력에 적용한다.
     AI가 '운영 주체의 도메인이 아님'을 확신했고(sig 가 ai_impersonation·ai_brand_mismatch),
     그 서비스의 공식 주소가 실제로 따로 있는 것이 확인되면 점수와 관계없이 '위험'. 확인은 두 단계다.
       1차: 우리 목록(브랜드 목록 또는 신뢰 사이트 목록)에 있는지 대조 (추가 호출 없음)
       2차: 목록에 없으면 그 주소를 서버가 직접 확인 (app.official_check: 도메인 등록일, 안 되면 접속해 제목 확인)
     공식 주소를 AI 말만 믿지 않고 확인하므로(AI가 지어낸 주소는 걸러짐) 객관적 근거가 된다.
-    확인되지 않은 서비스, AI가 운영 주체일 수도 있다고 본 경우는 발동하지 않고 기존 점수로만 반영한다."""
+    확인되지 않은 서비스, AI가 운영 주체일 수도 있다고 본 경우는 발동하지 않고 기존 점수로만 반영한다.
+
+    (12/7 변경) own_site 가 참이면 발동하지 않는다. own_site = 아무 정보도 입력받지 않는 페이지이고, 접속한 주소가
+    만든 지 오래된(ai.official_exempt_min_age_days) 자체 도메인이며, 무료 호스팅·유명 사이트 유사 주소가 아닌 경우.
+    회사가 교육·행사용으로 따로 쓰는 진짜 주소(예: SK쉴더스 루키즈 ssra.kr)를 AI가 '운영 주체의 주소가 아님'이라고
+    답해 사칭으로 확정하는 오탐이 있었다. 이런 페이지는 킬 스위치 없이 기존 점수(ai_brand_mismatch)로만 반영한다.
+    ('민감 정보를 요구할 때만 발동'하는 안은 저장본 측정에서 피싱 위험 판정이 77% → 41%로 떨어져 쓰지 않았다)"""
     if not sig or sig["id"] not in ("ai_impersonation", "ai_brand_mismatch"):
+        return None
+    if own_site:
         return None
     if not config.settings()["ai"].get("official_address_check", True):
         return None
@@ -386,9 +394,13 @@ def analyze(snap: dict, *, use_ai: bool = True, use_db: bool = True, use_whiteli
         if res["status"] == "ok":
             ai["result"] = res["result"]
             sig, ai["message"] = ai_signal(res["result"], fin_host)
+            # 공식 주소 대조를 면제할 '회사가 따로 쓰는 진짜 주소' 조건: 입력받는 정보가 전혀 없고, 오래된 자체 도메인
+            no_input = not (page["requested_info"] or page["forms"] or res["result"].get("requested_info"))
+            own_site = (no_input and age is not None and age >= settings["ai"].get("official_exempt_min_age_days", 365)
+                        and not hosted and not is_ip(fin_host) and not any(s["id"] == "brand_lookalike" for s in signals))
             if sig:
                 signals.append(sig)
-            official_sig = official_mismatch_signal(res["result"], fin_host, sig)  # 공식 주소 대조(킬 스위치)
+            official_sig = official_mismatch_signal(res["result"], fin_host, sig, own_site)  # 공식 주소 대조(킬 스위치)
             if official_sig:
                 signals.append(official_sig)
         else:

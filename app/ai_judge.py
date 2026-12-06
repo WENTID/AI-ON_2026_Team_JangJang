@@ -95,19 +95,23 @@ class _RateLimiter:
 
 _limiter = _RateLimiter()
 _clients: dict[bool, object] = {}
+_clients_lock = threading.Lock()
 
 
 def _get_client(long_timeout: bool = False):
     """실시간용은 짧은 시간 제한, 검증용(long_timeout)은 긴 시간 제한. SDK 자체 재시도는 끈다."""
-    if long_timeout not in _clients:
-        from google import genai
-        from google.genai import types
-        cfg = config.settings()["ai"]
-        seconds = cfg["eval_timeout_sec"] if long_timeout else cfg["timeout_sec"]
-        _clients[long_timeout] = genai.Client(
-            api_key=config.env("GEMINI_API_KEY"),
-            http_options=types.HttpOptions(timeout=seconds * 1000, retry_options=types.HttpRetryOptions(attempts=1)))
-    return _clients[long_timeout]
+    # 잠금: AI 호출 두 개(사칭 판별·자율 영역)가 동시에 처음 들어오면 연결 객체가 두 번 만들어지고,
+    # 덮어쓰여 버려진 쪽이 정리되면서 쓰던 연결이 닫혀 "client has been closed" 오류가 났다. 한 번만 만들게 한다.
+    with _clients_lock:
+        if long_timeout not in _clients:
+            from google import genai
+            from google.genai import types
+            cfg = config.settings()["ai"]
+            seconds = cfg["eval_timeout_sec"] if long_timeout else cfg["timeout_sec"]
+            _clients[long_timeout] = genai.Client(
+                api_key=config.env("GEMINI_API_KEY"),
+                http_options=types.HttpOptions(timeout=seconds * 1000, retry_options=types.HttpRetryOptions(attempts=1)))
+        return _clients[long_timeout]
 
 
 def _is_temporary(e: Exception) -> bool:

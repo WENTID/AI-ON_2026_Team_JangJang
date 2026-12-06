@@ -50,7 +50,11 @@ copy .env.example .env      # 그다음 .env 파일을 열어 API 키 두 개를
 1. <https://render.com> 가입 → GitHub 계정 연결
 2. 대시보드 **New → Blueprint** → 이 저장소 선택 → `render.yaml`이 자동으로 읽힘
 3. 환경변수 입력 칸에 `GEMINI_API_KEY`, `SAFE_BROWSING_API_KEY`, `TYPESAFE_API_KEY` 값 입력 (키는 코드·커밋에 넣지 않음)
-4. 배포가 끝나면 `https://owleye.onrender.com` 같은 주소가 생김(이름이 이미 쓰이고 있으면 `owleye-xxxx`처럼 뒤에 글자가 붙음) → `주소/api/health`에서 `"ai": true`면 키 정상
+4. 배포가 끝나면 `https://owleye.onrender.com` 같은 주소가 생김(이름이 이미 쓰이고 있으면 `owleye-xxxx`처럼 뒤에 글자가 붙음) → `주소/api/health`에서 `"ai": true`면 키가 들어 있는 것
+5. **키가 실제로 맞는지 확인**: `주소/api/health/ai`를 열어 `"ok": true`인지 봅니다. (Gemini를 한 번 실제로 불러 봄, 결과는 60초 동안 같은 값) `false`면 `message`에 사유가 나옵니다.
+   - "서버에 등록된 API 키가 올바르지 않음" → Render 대시보드 → 해당 서비스 → **Environment** 에서 `GEMINI_API_KEY` 값을 다시 붙여넣고 **Save, rebuild, and deploy**. 키를 새로 발급받았다면 서비스마다(주소가 여러 개면 각각) 바꿔야 합니다.
+   - "서버가 있는 지역에서는 이 AI를 쓸 수 없음" → 키가 아니라 서버 위치 문제입니다. 키를 바꿔도 해결되지 않습니다.
+   - "AI가 요청 형식을 받아들이지 않음" → 키가 아니라 프로그램 문제입니다.
 - `main`에 push하면 자동으로 다시 배포됩니다.
 - 무료 요금제는 15분 동안 접속이 없으면 잠들고, 다음 접속 때 깨어나는 데 30초~1분 걸립니다. **시연 직전에 한 번 접속**해 깨워 둡니다.
 - 무료 서버는 재시작하면 저장 파일(`data/uploads`, AI 캐시 등)이 지워집니다. 분석 동작에는 문제없습니다.

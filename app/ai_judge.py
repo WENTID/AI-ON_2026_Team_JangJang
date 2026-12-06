@@ -125,26 +125,82 @@ def _is_temporary(e: Exception) -> bool:
     return isinstance(e, (httpx.TimeoutException, TimeoutError))
 
 
+def _error_reason(e: Exception) -> str:
+    """Gemini 오류 응답에 들어 있는 세부 사유 코드(예: API_KEY_INVALID). 없으면 빈 문자열."""
+    try:
+        items = e.details.get("error", {}).get("details", [])
+        return next((d["reason"] for d in items if isinstance(d, dict) and d.get("reason")), "")
+    except (AttributeError, TypeError):
+        return ""
+
+
 def explain_error(e: Exception) -> str:
     """AI 호출이 실패한 이유를 화면에 보여 줄 쉬운 말로 바꾼다. 자세한 원문은 서버 기록(로그)에 남긴다.
-    (예전에는 'ClientError' 같은 오류 이름만 보여 줘서, 키가 틀린 것인지 한도를 넘은 것인지 알 수 없었다)"""
+    (예전에는 'ClientError' 같은 오류 이름만 보여 줘서, 키가 틀린 것인지 한도를 넘은 것인지 알 수 없었다)
+
+    코드 400은 원인이 여러 가지라 응답의 상태·사유·문구로 다시 나눈다. (12/7: 400을 모두 'API 키 확인 필요'로
+    보여 줘서, 키가 아닌 원인일 때도 키만 다시 발급받게 만들었다)
+      - 키가 틀림·만료: 사유 API_KEY_INVALID (코드 400), 또는 코드 401
+      - 서버 위치에서 사용 불가: 상태 FAILED_PRECONDITION (코드 400)
+      - 그 밖의 400: 보낸 요청의 형식이 잘못됨 → 키가 아니라 프로그램을 고쳐야 함"""
     from google.genai import errors
     import httpx
     code = getattr(e, "code", None)
-    logging.getLogger("uvicorn.error").warning("AI 호출 실패: %s (코드 %s) %s", type(e).__name__, code, str(e)[:300])
+    status = getattr(e, "status", None) or ""
+    reason = _error_reason(e)
+    text = str(e)
+    key = config.env("GEMINI_API_KEY")
+    if key:  # 오류 원문에 키가 섞여 나와도 서버 기록에는 남기지 않는다
+        text = text.replace(key, "<키>")
+    logging.getLogger("uvicorn.error").warning("AI 호출 실패: %s (코드 %s, 상태 %s, 사유 %s) %s",
+                                               type(e).__name__, code, status or "-", reason or "-", text[:300])
     if isinstance(e, errors.ClientError):
+        message = str(getattr(e, "message", None) or "").lower()
         if code == 429:
             return "AI 사용 한도를 넘음, 잠시 뒤 다시 검사해 주세요"
-        if code in (400, 401, 403):
-            return f"서버의 AI 연결 설정 문제, API 키 확인 필요 (코드 {code})"
+        if code == 401 or reason == "API_KEY_INVALID" or "api key not valid" in message or "api key expired" in message:
+            return f"서버의 AI 연결 설정 문제, 서버에 등록된 API 키가 올바르지 않음 (코드 {code})"
+        if status == "FAILED_PRECONDITION" or "location is not supported" in message:
+            return f"서버의 AI 연결 설정 문제, 서버가 있는 지역에서는 이 AI를 쓸 수 없음 (코드 {code})"
+        if code == 403:
+            return "서버의 AI 연결 설정 문제, API 키에 사용 권한이 없음 (코드 403)"
         if code == 404:
             return "서버에 설정된 AI 모델을 찾을 수 없음 (코드 404)"
+        if code == 400:
+            return "AI가 요청 형식을 받아들이지 않음, 프로그램 수정 필요 (코드 400)"
         return f"AI가 요청을 거절함 (코드 {code})"
     if isinstance(e, errors.ServerError):
         return "AI 서버가 일시적으로 응답하지 않음, 잠시 뒤 다시 검사해 주세요"
     if isinstance(e, (httpx.TimeoutException, TimeoutError)):
         return "AI 응답이 늦어 시간 초과, 다시 검사해 주세요"
     return f"AI 응답을 읽지 못함 ({type(e).__name__})"
+
+
+_check_lock = threading.Lock()
+_check_saved: dict = {"at": 0.0, "out": None}
+
+
+def check_connection() -> dict:
+    """배포 후 점검용: Gemini에 아주 짧은 질문을 한 번 보내 키·모델·서버 위치에 문제가 없는지 확인한다.
+    /api/health 의 "ai" 는 키가 '들어 있는지'만 보므로, 키가 '맞는지'는 이것으로 확인한다. (주소: /api/health/ai)
+    이 주소를 여러 번 불러도 사용 한도가 줄지 않게, 결과를 60초 동안 다시 쓴다."""
+    cfg = config.settings()["ai"]
+    with _check_lock:
+        if _check_saved["out"] and time.time() - _check_saved["at"] < 60:
+            return {**_check_saved["out"], "cached": True}
+        out = {"ok": False, "model": cfg["model"], "message": ""}
+        if not config.env("GEMINI_API_KEY"):
+            out["message"] = "Gemini API 키 없음"
+        elif not _limiter.acquire(cfg["max_requests_per_minute"], wait=False):
+            return {**out, "message": "AI 요청 한도 초과(잠시 후 다시 시도)", "cached": False}
+        else:
+            try:
+                _get_client().models.generate_content(model=cfg["model"], contents="한 단어로 답해 줘: 안녕")
+                out.update(ok=True, message="Gemini 연결 정상")
+            except Exception as e:  # noqa: BLE001 - 어떤 오류든 사유를 알려 주는 것이 목적
+                out["message"] = explain_error(e)
+        _check_saved.update(at=time.time(), out=out)
+        return {**out, "cached": False}
 
 
 def _url_cache_path(url: str, model: str):

@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import config, hierarchy, jev, notice
+from . import ai_judge, config, hierarchy, jev, notice
 from .analyzer import analyze
 from .qr_decode import decode_image, qr_area_ratio
 from .uploads import UPLOAD_DIR, save_meta
@@ -110,3 +110,10 @@ def rules():
 def health():
     return {"ok": True, "ai": bool(config.env("GEMINI_API_KEY")), "safe_browsing": bool(config.env("SAFE_BROWSING_API_KEY")),
             "jev": jev.available()}
+
+
+@app.get("/api/health/ai")
+def health_ai():
+    """Gemini 연결 점검. 위 /api/health 는 키가 들어 있는지만 보고, 여기서는 실제로 한 번 불러 키가 맞는지까지 확인한다.
+    (배포 서버에서 키를 바꾼 뒤 이 주소를 열어 "ok": true 인지 본다)"""
+    return ai_judge.check_connection()

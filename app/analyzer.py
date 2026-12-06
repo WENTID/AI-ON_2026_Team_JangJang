@@ -427,7 +427,9 @@ def analyze(snap: dict, *, use_ai: bool = True, use_db: bool = True, use_whiteli
         "cert": "암호 보호가 없는 연결이라 인증서가 없음" if is_http else (None if snap["cert"].get("checked") else "인증서 확인 불가"),
         "whitelist": None if use_whitelist else "신뢰 목록 끔",
         "context": None if context["status"] == "ok" else context["message"],
-        "notice": None if context["notice"] else (context["message"] or "안내문 사진 없음"),
+        # 안내문 읽기에 실패하면 읽기 실패 사유(notice_status)를 쓴다. message 는 Jev 사진 직접 판정의 결과 문구로
+        # 바뀌어 있을 수 있어, 그대로 쓰면 '안내문을 읽지 못했어요 (목적이 다름…)' 같은 엉뚱한 문장이 된다.
+        "notice": None if context["notice"] else (context.get("notice_status") or context["message"] or "안내문 사진 없음"),
         "cross_check": cross["message"] if cross["status"] != "ok" else None,
     }
     # 위 항목 중 '하려 했지만 실패한' 것 → 화면에 '확인 불가'(나머지는 '해당 없음')

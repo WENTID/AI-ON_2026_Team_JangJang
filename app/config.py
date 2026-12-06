@@ -59,4 +59,15 @@ def whitelist() -> frozenset[str]:
 
 
 def env(name: str) -> str:
-    return os.getenv(name, "").strip()
+    """환경변수 값. (지금은 API 키에만 쓴다)
+
+    배포 화면(Render)에 키를 붙여넣을 때 생기기 쉬운 실수를 걸러 낸다. 화면에서는 값이 가려져 있어 눈으로 찾기 어렵다.
+      - 앞뒤나 중간에 섞인 공백·줄바꿈 (API 키에는 공백이 없다)
+      - '이름=값' 을 통째로 붙여넣은 경우
+      - 값을 따옴표로 감싼 경우"""
+    value = "".join(os.getenv(name, "").split())
+    if value.startswith(f"{name}="):
+        value = value[len(name) + 1:]
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+        value = value[1:-1]
+    return value

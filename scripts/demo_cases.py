@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-DEFAULT_BASE = "https://qr-phishing-analyzer.onrender.com"
+DEFAULT_BASE = "https://owleye.onrender.com"
 OUT = ROOT / "demo"
 
 # (번호, 안내문 id(eval/ocr_cases.json), 가짜 페이지, 스티커, 설명, 기대 결과)
@@ -126,7 +126,7 @@ def cmd_check_local(base: str) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description="시연용 사례 만들기·리허설")
     ap.add_argument("cmd", choices=["make", "check"])
-    ap.add_argument("--base", default=None, help="배포 주소 (예: https://qr-phishing-analyzer.onrender.com)")
+    ap.add_argument("--base", default=None, help="배포 주소 (예: https://owleye.onrender.com)")
     ap.add_argument("--local", action="store_true", help="배포 없이 로컬에서 확인")
     a = ap.parse_args()
     saved = OUT / "demo_cases.json"

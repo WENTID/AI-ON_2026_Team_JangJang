@@ -50,7 +50,7 @@ copy .env.example .env      # 그다음 .env 파일을 열어 API 키 두 개를
 1. <https://render.com> 가입 → GitHub 계정 연결
 2. 대시보드 **New → Blueprint** → 이 저장소 선택 → `render.yaml`이 자동으로 읽힘
 3. 환경변수 입력 칸에 `GEMINI_API_KEY`, `SAFE_BROWSING_API_KEY`, `TYPESAFE_API_KEY` 값 입력 (키는 코드·커밋에 넣지 않음)
-4. 배포가 끝나면 `https://qr-phishing-analyzer-xxxx.onrender.com` 같은 주소가 생김 → `주소/api/health`에서 `"ai": true`면 키 정상
+4. 배포가 끝나면 `https://owleye.onrender.com` 같은 주소가 생김(이름이 이미 쓰이고 있으면 `owleye-xxxx`처럼 뒤에 글자가 붙음) → `주소/api/health`에서 `"ai": true`면 키 정상
 - `main`에 push하면 자동으로 다시 배포됩니다.
 - 무료 요금제는 15분 동안 접속이 없으면 잠들고, 다음 접속 때 깨어나는 데 30초~1분 걸립니다. **시연 직전에 한 번 접속**해 깨워 둡니다.
 - 무료 서버는 재시작하면 저장 파일(`data/uploads`, AI 캐시 등)이 지워집니다. 분석 동작에는 문제없습니다.

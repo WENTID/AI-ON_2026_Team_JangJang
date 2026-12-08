@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <!-- ?v=숫자: 화면 파일을 고치면 이 숫자를 올린다. 브라우저가 옛 사본을 쓰지 않고 새 파일을 받게 하는 장치 -->
-  <link rel="stylesheet" href="/static/style.css?v=49">
+  <link rel="stylesheet" href="/static/style.css?v=50">
   <!-- jsQR: 카메라 영상에서 QR을 실시간으로 읽는 라이브러리 -->
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 </head>
@@ -184,7 +184,7 @@
 <footer class="footer">아울아이 · 팀 장장 · AI:ON 2026 교내 AI 경진대회 출품작</footer>
 
 <!-- 도움말: 오른쪽 아래 동그란 물음표 버튼을 누르면 창이 열리고, 다시 누르거나 ×를 누르면 닫힌다.
-     위쪽 탭 4개(사용 방법 / 검사 방식 / 예방 수칙 / 질문). 탭 내용을 바꾸려면 아래 해당 .help-pane 을 고치면 된다 -->
+     위쪽 탭 3개(FAQ / 사용법 / 1:1 문의). 탭 내용을 바꾸려면 아래 해당 .help-pane 을 고치면 된다 -->
 <button class="help-fab" id="help-fab" type="button" aria-label="도움말 열기" aria-expanded="false" aria-controls="help-panel">
   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9.4 9.4a2.7 2.7 0 1 1 3.9 2.4c-.8.5-1.3 1-1.3 2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M12 17.3h.01" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>
 </button>
@@ -194,14 +194,73 @@
     <button class="help-close" id="help-close" type="button" aria-label="도움말 닫기">×</button>
   </header>
   <div class="help-tabs" role="tablist" aria-label="도움말 종류">
-    <button class="help-tab" role="tab" type="button" data-tab="guide" aria-selected="true">사용 방법</button>
-    <button class="help-tab" role="tab" type="button" data-tab="how" aria-selected="false">검사 방식</button>
-    <button class="help-tab" role="tab" type="button" data-tab="tips" aria-selected="false">예방 수칙</button>
-    <button class="help-tab" role="tab" type="button" data-tab="faq" aria-selected="false">질문</button>
+    <button class="help-tab" role="tab" type="button" data-tab="faq" aria-selected="true">FAQ</button>
+    <button class="help-tab" role="tab" type="button" data-tab="guide" aria-selected="false">사용법</button>
+    <button class="help-tab" role="tab" type="button" data-tab="contact" aria-selected="false">1:1 문의</button>
   </div>
   <div class="help-body" id="help-body">
-    <!-- 탭 1: 사용 방법 -->
-    <div class="help-pane" id="pane-guide" role="tabpanel">
+    <!-- 탭 1: FAQ (예전 '검사 방식'·'예방 수칙' 탭의 내용도 여기 질문으로 옮겼다) -->
+    <div class="help-pane" id="pane-faq" role="tabpanel">
+      <details class="faq"><summary>큐싱이 무엇인가요?</summary>
+        <p>QR코드와 피싱을 합친 말이에요. QR을 찍으면 가짜 은행·택배·공공기관 페이지로 연결해 개인정보나 금융정보를 빼내는 수법이에요.</p></details>
+      <details class="faq"><summary>무엇을 검사하나요?</summary>
+        <p>큐싱 예방 수칙을 기준으로 세 가지를 봐요. 접속 주소가 공식 주소인지, 공식이 아닌 곳에서 개인정보·금융정보를 요구하는지, 앱 설치 파일이나 악성코드로 연결되는지 확인해요.</p></details>
+      <details class="faq"><summary>어떻게 검사하나요?</summary>
+        <p>내 기기 대신 분석 서버가 접속해서 마지막 도착 주소까지 따라가요. 주소가 언제 만들어졌는지, 인증서, 피싱 신고 목록을 확인하고, 정해진 규칙으로 위험도를 매겨요. AI는 페이지가 내세우는 서비스와 실제 주소를 비교해 사칭인지 확인해요.</p></details>
+      <!-- 점검 결과의 대분류 > 중분류 용어 풀이. 문구는 팀에서 정리한 표 그대로 (중분류 이름은 결과 화면 표기와 같다) -->
+      <details class="faq"><summary>점검 결과에 나오는 말은 무슨 뜻인가요?</summary>
+        <div class="terms-wrap">
+          <h4 class="terms-cat">AI 검사</h4>
+          <dl class="terms">
+            <dt>사칭 판별</dt>
+            <dd>페이지가 유명 회사나 기관인 척하는 가짜인지 AI가 확인해요. 페이지가 내세우는 이름과 실제 주소의 주인이 같은지 봐요.</dd>
+            <dt>자율 영역</dt>
+            <dd>정해진 검사 항목과 별개로, AI가 페이지를 직접 살펴보고 수상한 점을 스스로 찾아요. 금액, 연락처, 재촉하는 문구처럼 규칙으로 잡기 어려운 부분을 봐요.</dd>
+            <dt>QR 안내문 비교</dt>
+            <dd>QR 옆에 적힌 안내문의 목적과 실제로 열리는 페이지의 목적이 같은지 비교해요. 주차 요금 안내문인데 경품 응모 페이지가 열리면 여기서 걸려요.</dd>
+          </dl>
+          <h4 class="terms-cat">주소 확인</h4>
+          <dl class="terms">
+            <dt>피싱 신고 DB</dt>
+            <dd>이미 피싱으로 신고돼 공개 목록에 올라간 주소인지 조회해요. DB는 데이터베이스, 즉 모아 둔 목록이라는 뜻이에요.</dd>
+            <dt>도메인</dt>
+            <dd>도메인은 naver.com처럼 사이트의 이름에 해당하는 주소예요. 유명 사이트와 비슷하게 만든 이름인지, 최근에 새로 만든 것인지, 끝자리가 수상한지 확인해요.</dd>
+            <dt>주소 형태</dt>
+            <dd>주소의 생김새가 정상적인지 봐요. 이름 없이 숫자로만 돼 있거나, 줄인 주소로 도착지를 감췄거나, 지나치게 길고 기호가 많으면 여기서 걸려요.</dd>
+          </dl>
+          <h4 class="terms-cat">정보 입력</h4>
+          <dl class="terms">
+            <dt>입력 폼</dt>
+            <dd>입력 폼은 아이디, 비밀번호, 카드번호 등을 적는 칸이에요. 다른 회사 이름을 걸고 정보를 받는지, 적은 정보가 엉뚱한 곳으로 보내지는지 확인해요.</dd>
+            <dt>연결 보안</dt>
+            <dd>내 기기와 사이트가 주고받는 정보가 암호로 보호되는지, 사이트의 보안 인증서가 정상인지 확인해요.</dd>
+          </dl>
+          <h4 class="terms-cat">앱·파일 설치</h4>
+          <dl class="terms">
+            <dt>파일·악성코드</dt>
+            <dd>링크가 프로그램이나 앱 설치 파일을 내려받게 하는지, 악성 프로그램을 퍼뜨리는 곳으로 신고된 주소인지 확인해요. 악성코드는 기기에 해를 끼치는 프로그램이에요.</dd>
+          </dl>
+        </div></details>
+      <details class="faq"><summary>‘안전’이 나오면 믿어도 되나요?</summary>
+        <p>100% 안전하다는 뜻은 아니에요. 의심스러운 점을 찾지 못했다는 뜻이에요. 새로 만들어진 피싱 사이트는 잡히지 않을 수 있으니 개인정보는 늘 신중하게 입력하세요.</p></details>
+      <details class="faq"><summary>큐싱을 피하려면 어떻게 하나요?</summary>
+        <!-- 서버 설정(config/rules_hierarchy.json)의 수칙 문구로 바뀐다. 아래는 불러오기 실패 시 기본 문구 -->
+        <ul class="tip-list" id="tips-list">
+          <li>주차장·전단지·포스터의 QR은 <strong>스티커가 덧붙여져 있지 않은지</strong> 먼저 보세요.</li>
+          <li>QR로 열린 페이지에서 <strong>로그인·카드번호·인증번호</strong>를 요구하면 의심하세요.</li>
+          <li>은행·택배·공공기관은 <strong>공식 앱이나 직접 입력한 주소</strong>로 확인하세요.</li>
+          <li>QR로 <strong>앱 설치 파일(.apk)</strong>을 받으라고 하면 설치하지 마세요.</li>
+        </ul></details>
+      <details class="faq"><summary>올린 사진은 어디에 쓰이나요?</summary>
+        <p>QR 옆 안내문의 목적과 실제 페이지의 목적이 같은지 비교하는 데 써요. 이를 위해 사진이 서버에 저장돼요.</p></details>
+      <details class="faq"><summary>검사한 주소와 사진은 어디로 전달되나요?</summary>
+        <p>주소는 피싱 목록 조회를 위해 구글 Safe Browsing에 전달돼요. 페이지 내용과 사진은 AI 분석을 위해 구글 Gemini, TypeSafe(Jev) 같은 외부 AI 서비스에 전달될 수 있어요. 로그인 정보나 개인정보가 담긴 주소·사진은 올리지 마세요.</p></details>
+      <details class="faq"><summary>검사하면 그 사이트에 접속되나요?</summary>
+        <p>내 기기가 아니라 분석 서버가 대신 접속해요. 서버는 페이지를 읽기만 하고, 입력란을 제출하거나 파일을 내려받지 않아요.</p></details>
+    </div>
+
+    <!-- 탭 2: 사용법 -->
+    <div class="help-pane" id="pane-guide" role="tabpanel" hidden>
       <div class="step">
         <div class="step-title"><span class="step-no">1</span>QR 비추기</div>
         <p>카메라 버튼을 누르고 QR을 비춰 주세요. 주변 안내문도 같이 보이면 더 정확해요.</p>
@@ -221,48 +280,24 @@
       <p class="help-note"><b>알아 두세요</b> ‘안전’은 의심 신호를 찾지 못했다는 뜻이에요. 100% 안전을 보장하진 않아요. 개인정보는 늘 신중하게 입력하세요.</p>
     </div>
 
-    <!-- 탭 2: 검사 방식 (이렇게 검사해요) -->
-    <div class="help-pane" id="pane-how" role="tabpanel" hidden>
-      <div class="step">
-        <div class="step-title"><span class="step-no">1</span>QR 읽기</div>
-        <p>카메라·사진·링크 중 하나로 넣으면 QR에 담긴 주소를 꺼내요.</p>
-      </div>
-      <div class="step">
-        <div class="step-title"><span class="step-no">2</span>링크 끝까지 따라가기</div>
-        <p>내 기기 대신 분석 서버가 접속해서 마지막 도착 주소까지 따라가요. 주소가 언제 만들어졌는지, 인증서, 피싱 신고 목록도 확인해요.</p>
-      </div>
-      <div class="step">
-        <div class="step-title"><span class="step-no">3</span>규칙과 AI로 판정</div>
-        <p>정해진 규칙으로 위험도를 매기고, AI가 페이지가 내세우는 서비스와 실제 주소를 비교해 사칭인지 확인해요.</p>
-      </div>
-    </div>
-
-    <!-- 탭 3: 큐싱 예방 수칙 -->
-    <div class="help-pane" id="pane-tips" role="tabpanel" hidden>
-      <p class="help-lead">검사 결과도 이 수칙 순서대로 묶어서 보여 드려요.</p>
-      <!-- 서버 설정(config/rules_hierarchy.json)의 수칙 문구로 바뀐다. 아래는 불러오기 실패 시 기본 문구 -->
-      <ul class="tip-list" id="tips-list">
-        <li>주차장·전단지·포스터의 QR은 <strong>스티커가 덧붙여져 있지 않은지</strong> 먼저 보세요.</li>
-        <li>QR로 열린 페이지에서 <strong>로그인·카드번호·인증번호</strong>를 요구하면 의심하세요.</li>
-        <li>은행·택배·공공기관은 <strong>공식 앱이나 직접 입력한 주소</strong>로 확인하세요.</li>
-        <li>QR로 <strong>앱 설치 파일(.apk)</strong>을 받으라고 하면 설치하지 마세요.</li>
-      </ul>
-    </div>
-
-    <!-- 탭 4: 자주 묻는 질문 -->
-    <div class="help-pane" id="pane-faq" role="tabpanel" hidden>
-      <details class="faq"><summary>큐싱이 무엇인가요?</summary>
-        <p>QR코드와 피싱을 합친 말이에요. QR을 찍으면 가짜 은행·택배·공공기관 페이지로 연결해 개인정보나 금융정보를 빼내는 수법이에요.</p></details>
-      <details class="faq"><summary>무엇을 검사하나요?</summary>
-        <p>큐싱 예방 수칙을 기준으로 세 가지를 봐요. 접속 주소가 공식 주소인지, 공식이 아닌 곳에서 개인정보·금융정보를 요구하는지, 앱 설치 파일이나 악성코드로 연결되는지 확인해요.</p></details>
-      <details class="faq"><summary>‘안전’이 나오면 믿어도 되나요?</summary>
-        <p>100% 안전하다는 뜻은 아니에요. 의심스러운 점을 찾지 못했다는 뜻이에요. 새로 만들어진 피싱 사이트는 잡히지 않을 수 있으니 개인정보는 늘 신중하게 입력하세요.</p></details>
-      <details class="faq"><summary>올린 사진은 어디에 쓰이나요?</summary>
-        <p>QR 옆 안내문의 목적과 실제 페이지의 목적이 같은지 비교하는 데 써요. 이를 위해 사진이 서버에 저장돼요.</p></details>
-      <details class="faq"><summary>검사한 주소와 사진은 어디로 전달되나요?</summary>
-        <p>주소는 피싱 목록 조회를 위해 구글 Safe Browsing에 전달돼요. 페이지 내용과 사진은 AI 분석을 위해 구글 Gemini, TypeSafe(Jev) 같은 외부 AI 서비스에 전달될 수 있어요. 로그인 정보나 개인정보가 담긴 주소·사진은 올리지 마세요.</p></details>
-      <details class="faq"><summary>검사하면 그 사이트에 접속되나요?</summary>
-        <p>내 기기가 아니라 분석 서버가 대신 접속해요. 서버는 페이지를 읽기만 하고, 입력란을 제출하거나 파일을 내려받지 않아요.</p></details>
+    <!-- 탭 3: 1:1 문의. 보내기를 누르면 받는 사람·제목·내용이 채워진 메일 작성 창이 열린다 (app.js '1:1 문의') -->
+    <div class="help-pane" id="pane-contact" role="tabpanel" hidden>
+      <form class="contact" id="contact-form" novalidate>
+        <p class="help-lead">궁금한 점이나 잘못된 판정을 알려 주세요. 메일로 답변드려요.</p>
+        <label>문의 종류
+          <select id="contact-kind">
+            <option>사용 방법이 궁금해요</option>
+            <option>판정이 잘못된 것 같아요</option>
+            <option>오류가 나요</option>
+            <option>기타</option>
+          </select>
+        </label>
+        <label>내용
+          <textarea id="contact-text" maxlength="1000" placeholder="어떤 QR(주소)에서 어떤 일이 있었는지 적어 주세요."></textarea>
+        </label>
+        <button class="btn primary" type="submit">메일로 문의 보내기</button>
+        <p class="contact-msg" id="contact-msg" role="status" aria-live="polite"></p>
+      </form>
     </div>
   </div>
 </section>
@@ -281,7 +316,7 @@
   </div>
 </div>
 
-<script src="/static/app.js?v=45"></script>
+<script src="/static/app.js?v=46"></script>
 <!-- PWA: 서비스워커 등록. 지원하지 않거나 실패해도 앱은 평소처럼 동작한다 -->
 <script>
   if ("serviceWorker" in navigator) {

@@ -13,7 +13,7 @@ function updateHelpFade() {
   const b = $("help-body");
   $("help-panel").classList.toggle("at-end", b.scrollHeight - b.scrollTop - b.clientHeight < 4);
 }
-// 탭: guide(사용 방법) / how(검사 방식) / tips(예방 수칙) / faq(질문)
+// 탭: faq(FAQ) / guide(사용법) / contact(1:1 문의)
 function setTab(name) {
   document.querySelectorAll(".help-tab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.tab === name)));
   document.querySelectorAll(".help-pane").forEach((p) => (p.hidden = p.id !== `pane-${name}`));
@@ -34,6 +34,23 @@ window.addEventListener("resize", updateHelpFade);
 $("help-fab").addEventListener("click", () => setHelp($("help-panel").hidden));
 $("help-close").addEventListener("click", () => setHelp(false));
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") setHelp(false); });
+
+// ---------- 1:1 문의 ----------
+// 보내기를 누르면 사용자의 메일 앱이 '받는 사람·제목·내용'이 채워진 채로 열린다. (서버를 거치지 않으므로 서버 코드·키가 필요 없다)
+// CONTACT_EMAIL: 문의를 받을 메일 주소. 비어 있으면 '준비 중' 안내만 보여 주고, 적은 내용은 지우지 않는다.
+const CONTACT_EMAIL = "";
+$("contact-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const msg = $("contact-msg");
+  const say = (text, err = false) => { msg.textContent = text; msg.classList.toggle("err", err); };
+  const text = $("contact-text").value.trim();
+  if (text.length < 5) return say("내용을 조금 더 적어 주세요.", true);
+  if (!CONTACT_EMAIL) return say("문의 전송은 준비 중이에요. 적은 내용은 그대로 둘게요.");
+  const subject = `[아울아이 문의] ${$("contact-kind").value}`;
+  const body = `${text}\n\n---\n문의 종류: ${$("contact-kind").value}\n보낸 화면: ${location.origin}`;
+  location.href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  say("메일 작성 창이 열렸어요. ‘보내기’를 누르면 문의가 전송돼요.");
+});
 const setMsg = (text) => ($("input-msg").textContent = text || "");
 
 const ICONS = {
@@ -551,7 +568,10 @@ function renderResult(d) {
   // 위험도(100점 만점) + 막대 + 경고·위험 눈금
   const rd = d.risk_display;
   countUp($("risk-value"), rd.value);
-  $("risk-fill").style.setProperty("--w", `${rd.value}%`);  // 너비는 CSS 애니메이션이 0에서 채운다
+  $("risk-fill").style.setProperty("--w", `${rd.value}%`);  // 점의 위치. CSS 애니메이션이 0에서 이 값까지 옮긴다
+  // 위험도 미터의 구간 색(낮음·경고·위험)이 바뀌는 지점. CSS 가 이 값으로 막대를 세 구간으로 칠한다
+  $("risk-bar").style.setProperty("--t1", `${rd.caution}%`);
+  $("risk-bar").style.setProperty("--t2", `${rd.danger}%`);
   $("mark-caution").style.left = `${rd.caution}%`;
   $("mark-danger").style.left = `${rd.danger}%`;
   $("risk-scale").innerHTML = `<span style="width:${rd.caution}%">낮음</span><span style="width:${rd.danger - rd.caution}%">경고 ${rd.caution}</span><span>위험 ${rd.danger}</span>`;

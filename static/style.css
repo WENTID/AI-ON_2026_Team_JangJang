@@ -152,10 +152,19 @@ body.on-result.counting .help-fab { bottom: 140px; }  /* 자동 이동 안내 �
 .risk { margin-top: 18px; }
 .risk-num { text-align: center; color: var(--c); white-space: nowrap; font-size: .95rem; line-height: 1.2; }
 .risk-num b { font-size: 2.8rem; font-weight: 800; letter-spacing: -0.03em; margin: 0 2px; vertical-align: -0.08em; }
-.risk-bar { position: relative; height: 6px; border-radius: 3px; background: var(--box); margin-top: 8px; }
-.risk-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: var(--w, 0%); border-radius: 3px; background: var(--c); animation: grow .9s .5s ease backwards; }
-.risk-bar s { position: absolute; top: -3px; width: 2px; height: 12px; background: var(--text); opacity: .3; }
-.risk-scale { display: flex; font-size: .7rem; color: var(--muted); margin-top: 3px; text-align: left; }
+/* 위험도 미터: 낮음(초록)·경고(노랑)·위험(빨강) 세 구간 + 현재 점수를 가리키는 점.
+   --t1(경고 기준점)·--t2(위험 기준점)는 app.js 가 서버 설정값으로 넣는다. 구간 사이는 흰 틈으로 나눈다 */
+.risk-bar { position: relative; height: 8px; border-radius: 4px; margin: 16px 10px 0;
+  background: linear-gradient(90deg,
+    #9fdcc0 0 calc(var(--t1, 30%) - 3px), #fff 0 var(--t1, 30%),
+    #f6d77a 0 calc(var(--t2, 60%) - 3px), #fff 0 var(--t2, 60%),
+    #eba3ab 0 100%); }
+.risk-bar i { position: absolute; top: 50%; left: var(--w, 0%); width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%;
+  background: var(--c); border: 3px solid #fff; box-shadow: 0 0 0 1px var(--line), 0 2px 6px rgba(0,0,0,.18);
+  animation: meter .9s .35s cubic-bezier(.2,.8,.2,1) backwards; }
+.risk-bar s { display: none; }  /* 기준점 눈금: 구간 색이 대신 알려 주므로 숨긴다 */
+.risk-scale { display: flex; font-size: .7rem; font-weight: 500; color: var(--navy-2); margin: 10px 10px 0; text-align: left; }
+@keyframes meter { from { left: 0; } }
 .risk-scale span { flex: none; }
 
 .more, .report-box { margin-bottom: 12px; }
@@ -268,9 +277,12 @@ details summary { cursor: pointer; color: var(--primary); margin: 8px 0 4px; fon
 /* ---------- 도움말: 오른쪽 아래 동그란 버튼 + 탭이 있는 창 ---------- */
 /* 폰 화면(최대 480px) 안쪽 오른쪽 아래에 붙는다. PC에서는 가운데 폰 화면의 오른쪽 아래. */
 .help-fab, .help-panel { position: fixed; right: max(16px, calc((100vw - 480px) / 2 + 16px)); z-index: 20; }
-.help-fab { bottom: 20px; width: 56px; height: 56px; border: 0; border-radius: 50%; background: var(--primary); color: #fff; display: grid; place-items: center; cursor: pointer;
-  box-shadow: 0 6px 16px rgba(30,64,175,.4); transition: transform .12s, background .15s; }
-.help-fab:hover { background: var(--primary-dark); }
+/* 물음표 버튼: 화면의 파란 버튼·파란 강조와 확실히 구분되게 먹색 바탕 + 흰 물음표 + 흰 테두리로 한다.
+   (흰 테두리 덕분에 어두운 카메라 화면 위에서도, 밝은 결과 화면 위에서도 또렷하다) 도움말이 열려 있으면 주황색으로 바뀐다 */
+.help-fab { bottom: 20px; width: 56px; height: 56px; border: 3px solid #fff; border-radius: 50%; background: #0f172a; color: #fff; display: grid; place-items: center; cursor: pointer;
+  box-shadow: 0 4px 14px rgba(15,23,42,.35); transition: transform .12s, background .15s; }
+.help-fab:hover { background: #1e293b; }
+.help-fab[aria-expanded="true"] { background: #f59e0b; color: #0f172a; }
 .help-fab:active { transform: scale(.94); }
 .help-fab svg { width: 28px; height: 28px; }
 body.on-result .help-fab { bottom: 96px; }          /* 결과 화면: 아래 고정 버튼 위로 */
@@ -285,7 +297,7 @@ body.on-result .help-panel { bottom: 164px; height: min(calc(100svh - 236px), 66
 .help-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 12px 12px 18px; border-bottom: 1px solid var(--line); }
 .help-title { font-size: 1.05rem; font-weight: 800; }
 .help-close { flex: none; width: 32px; height: 32px; border: 0; border-radius: 50%; background: var(--bg); color: var(--muted); font-size: 1.3rem; line-height: 1; cursor: pointer; }
-/* 탭 4개: 선택된 탭은 주색 글씨 + 아래 막대 */
+/* 탭 3개: 선택된 탭은 주색 글씨 + 아래 막대 */
 .help-tabs { display: flex; justify-content: flex-start; gap: 2px; padding: 0 10px; border-bottom: 1px solid var(--line); }  /* 왼쪽부터 차례로 */
 .help-tab { flex: none; padding: 11px 10px; white-space: nowrap; border: 0; background: none; color: var(--muted); font: inherit; font-size: .84rem; font-weight: 600; cursor: pointer; position: relative; word-break: keep-all; }
 .help-tab[aria-selected="true"] { color: var(--primary); font-weight: 800; }
@@ -298,6 +310,25 @@ body.on-result .help-panel { bottom: 164px; height: min(calc(100svh - 236px), 66
 .step p { margin: 0; padding: 0 12px 12px 46px; color: var(--navy-2); font-size: .88rem; line-height: 1.5; word-break: keep-all; }
 .help-note { margin: 10px 0 0; padding: 11px 13px; border-radius: 12px; background: var(--primary-bg); color: var(--text); font-size: .84rem; line-height: 1.5; word-break: keep-all; }
 .help-note b { display: block; color: var(--primary); margin-bottom: 2px; }
+/* FAQ 안에 들어간 예방 수칙 목록: 회색 FAQ 칸 안이라 항목 바탕을 흰색으로 */
+.faq .tip-list { margin-bottom: 12px; }
+.faq .tip-list li { background: #fff; }
+/* FAQ의 용어 풀이: 대분류 제목(작은 알약) 아래에 중분류 낱말(굵게) + 설명(회색) */
+.terms-wrap { margin: 0 0 12px; }
+.terms-cat { display: inline-block; margin: 16px 0 8px; padding: 3px 12px; border-radius: 100px; background: var(--box-soft); color: var(--text); font-size: .8rem; font-weight: 700; }
+.terms-cat:first-child { margin-top: 0; }
+.terms { margin: 0; }
+.terms dt { margin-top: 10px; color: var(--text); font-size: .9rem; font-weight: 700; }
+.terms dt:first-child { margin-top: 0; }
+.terms dd { margin: 2px 0 0; color: var(--navy-2); font-size: .86rem; line-height: 1.55; word-break: keep-all; }
+/* 1:1 문의: 라벨 + 입력 칸 + 버튼 */
+.contact { display: grid; gap: 12px; }
+.contact label { display: block; font-size: .84rem; font-weight: 700; color: var(--text); }
+.contact select, .contact textarea { display: block; width: 100%; margin-top: 5px; padding: 11px 12px; border: 1.5px solid #cbd5e1; border-radius: 12px; background: #fff; font: inherit; font-size: .92rem; color: var(--text); }
+.contact textarea { min-height: 120px; resize: vertical; line-height: 1.5; }
+.contact select:focus, .contact textarea:focus { outline: 0; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-bg); }
+.contact-msg { margin: 0; min-height: 1.4em; font-size: .85rem; color: var(--navy-2); word-break: keep-all; }
+.contact-msg.err { color: var(--danger); }
 
 /* ---------- 움직임 (마이크로 인터랙션) ---------- */
 @keyframes float { 50% { transform: translateY(-6px); } }

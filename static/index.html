@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <!-- ?v=숫자: 화면 파일을 고치면 이 숫자를 올린다. 브라우저가 옛 사본을 쓰지 않고 새 파일을 받게 하는 장치 -->
-  <link rel="stylesheet" href="/static/style.css?v=50">
+  <link rel="stylesheet" href="/static/style.css?v=51">
   <!-- jsQR: 카메라 영상에서 QR을 실시간으로 읽는 라이브러리 -->
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 </head>
@@ -109,11 +109,10 @@
       <p class="one-liner" id="one-liner"></p>
       <!-- 킬 스위치 안내: 점수와 관계없이 '위험'으로 판정한 사유. 위험도 점수는 그대로 두고 이 상자로 따로 알린다 -->
       <div class="kill" id="kill-box" role="alert" hidden></div>
-      <!-- 위험도: 100점 만점 표시 (100점 넘으면 100). 눈금은 경고·위험 기준점 -->
+      <!-- 안전 점수: 100점 만점, 높을수록 안전 (화면 표시만 100 − 위험 점수). 막대는 글자 없이 색으로만 구분 -->
       <div class="risk" id="risk">
-        <div class="risk-num"><span class="small">위험도</span> <b id="risk-value"></b><span class="small"> / 100</span></div>
-        <div class="risk-bar" id="risk-bar"><i id="risk-fill"></i><s id="mark-caution"></s><s id="mark-danger"></s></div>
-        <div class="risk-scale" id="risk-scale"></div>
+        <div class="risk-num"><span class="small">안전 점수</span> <b id="risk-value"></b><span class="small"> / 100</span></div>
+        <div class="risk-bar" id="risk-bar"><i id="risk-fill"></i></div>
       </div>
     </div>
 
@@ -181,8 +180,6 @@
   <!-- '이렇게 검사해요'·'큐싱 예방 수칙'·'자주 묻는 질문'은 오른쪽 아래 '도움말' 창의 탭으로 옮겼다 (아래 help-panel) -->
 </main>
 
-<footer class="footer">아울아이 · 팀 장장 · AI:ON 2026 교내 AI 경진대회 출품작</footer>
-
 <!-- 도움말: 오른쪽 아래 동그란 물음표 버튼을 누르면 창이 열리고, 다시 누르거나 ×를 누르면 닫힌다.
      위쪽 탭 3개(FAQ / 사용법 / 1:1 문의). 탭 내용을 바꾸려면 아래 해당 .help-pane 을 고치면 된다 -->
 <button class="help-fab" id="help-fab" type="button" aria-label="도움말 열기" aria-expanded="false" aria-controls="help-panel">
@@ -206,7 +203,7 @@
       <details class="faq"><summary>무엇을 검사하나요?</summary>
         <p>큐싱 예방 수칙을 기준으로 세 가지를 봐요. 접속 주소가 공식 주소인지, 공식이 아닌 곳에서 개인정보·금융정보를 요구하는지, 앱 설치 파일이나 악성코드로 연결되는지 확인해요.</p></details>
       <details class="faq"><summary>어떻게 검사하나요?</summary>
-        <p>내 기기 대신 분석 서버가 접속해서 마지막 도착 주소까지 따라가요. 주소가 언제 만들어졌는지, 인증서, 피싱 신고 목록을 확인하고, 정해진 규칙으로 위험도를 매겨요. AI는 페이지가 내세우는 서비스와 실제 주소를 비교해 사칭인지 확인해요.</p></details>
+        <p>내 기기 대신 분석 서버가 접속해서 마지막 도착 주소까지 따라가요. 주소가 언제 만들어졌는지, 인증서, 피싱 신고 목록을 확인하고, 정해진 규칙으로 점수를 매겨요. AI는 페이지가 내세우는 서비스와 실제 주소를 비교해 사칭인지 확인해요.</p></details>
       <!-- 점검 결과의 대분류 > 중분류 용어 풀이. 문구는 팀에서 정리한 표 그대로 (중분류 이름은 결과 화면 표기와 같다) -->
       <details class="faq"><summary>점검 결과에 나오는 말은 무슨 뜻인가요?</summary>
         <div class="terms-wrap">
@@ -271,7 +268,7 @@
       </div>
       <div class="step">
         <div class="step-title"><span class="step-no">3</span>결과 보기</div>
-        <p>판정 문구와 위험도를 먼저 보세요. 위험도는 100점 만점이고 높을수록 위험해요.</p>
+        <p>판정 문구와 안전 점수를 먼저 보세요. 안전 점수는 100점 만점이고 높을수록 안전해요.</p>
       </div>
       <div class="step">
         <div class="step-title"><span class="step-no">4</span>이유 확인하기</div>
@@ -316,7 +313,7 @@
   </div>
 </div>
 
-<script src="/static/app.js?v=46"></script>
+<script src="/static/app.js?v=47"></script>
 <!-- PWA: 서비스워커 등록. 지원하지 않거나 실패해도 앱은 평소처럼 동작한다 -->
 <script>
   if ("serviceWorker" in navigator) {

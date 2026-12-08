@@ -6,6 +6,8 @@
   --safe: #16a34a; --caution: #f59e0b; --danger: #e5484d;
   --safe-bg: #e8f7ee; --caution-bg: #fff6e0; --danger-bg: #fdecec;
   --primary-bg: #e6ecfa; --soft: #f8fafc;
+  /* 청록(강조색): 이동 버튼·도움말 물음표에 쓴다. 흰 글자가 잘 읽히도록 아쿠아(--accent)보다 짙은 색 */
+  --teal: #0e7490; --teal-dark: #155e75;
   /* 결과 화면의 칸(분류 제목·상세 상자): 흰 카드 여백과 확실히 구분되게 바탕을 한 단계 어둡게 하고 테두리를 둔다 */
   --box: #dbe3ee; --box-soft: #e9eef5; --box-line: #b9c5d6;
   --radius: 20px;
@@ -67,6 +69,8 @@ main { max-width: 480px; margin: 0 auto; padding: 8px 20px 40px; }
 /* 결과 화면 아래 버튼: 대메뉴와 같은 결(흰 바탕·가는 테두리)에 맞춘다. 강조 버튼은 짙은 남색, 보조 버튼은 흰 바탕 */
 .bar-row .btn.primary { background: var(--navy); color: #fff; }
 .bar-row .btn.primary:hover { background: #1e293b; }
+.bar-row #go.primary { background: var(--teal); }
+.bar-row #go.primary:hover { background: var(--teal-dark); }
 .bar-row .btn.ghost { background: var(--card); color: var(--navy-2); border: 1px solid #cbd5e1; }
 .bar-row .btn.ghost:hover { background: var(--soft); }
 .btn.ghost { background: var(--primary-bg); color: var(--primary); }
@@ -152,20 +156,17 @@ body.on-result.counting .help-fab { bottom: 140px; }  /* 자동 이동 안내 �
 .risk { margin-top: 18px; }
 .risk-num { text-align: center; color: var(--c); white-space: nowrap; font-size: .95rem; line-height: 1.2; }
 .risk-num b { font-size: 2.8rem; font-weight: 800; letter-spacing: -0.03em; margin: 0 2px; vertical-align: -0.08em; }
-/* 위험도 미터: 낮음(초록)·경고(노랑)·위험(빨강) 세 구간 + 현재 점수를 가리키는 점.
-   --t1(경고 기준점)·--t2(위험 기준점)는 app.js 가 서버 설정값으로 넣는다. 구간 사이는 흰 틈으로 나눈다 */
+/* 안전 점수 미터: 위험(빨강)·경고(노랑)·안전(초록) 세 구간 + 현재 점수를 가리키는 점. 왼쪽이 위험, 오른쪽이 안전.
+   --t1(위험↔경고 경계)·--t2(경고↔안전 경계)는 app.js 가 서버 설정값을 뒤집어 넣는다. 구간 사이는 흰 틈으로 나눈다 */
 .risk-bar { position: relative; height: 8px; border-radius: 4px; margin: 16px 10px 0;
   background: linear-gradient(90deg,
-    #9fdcc0 0 calc(var(--t1, 30%) - 3px), #fff 0 var(--t1, 30%),
-    #f6d77a 0 calc(var(--t2, 60%) - 3px), #fff 0 var(--t2, 60%),
-    #eba3ab 0 100%); }
+    #eba3ab 0 calc(var(--t1, 40%) - 3px), #fff 0 var(--t1, 40%),
+    #f6d77a 0 calc(var(--t2, 70%) - 3px), #fff 0 var(--t2, 70%),
+    #9fdcc0 0 100%); }
 .risk-bar i { position: absolute; top: 50%; left: var(--w, 0%); width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%;
   background: var(--c); border: 3px solid #fff; box-shadow: 0 0 0 1px var(--line), 0 2px 6px rgba(0,0,0,.18);
   animation: meter .9s .35s cubic-bezier(.2,.8,.2,1) backwards; }
-.risk-bar s { display: none; }  /* 기준점 눈금: 구간 색이 대신 알려 주므로 숨긴다 */
-.risk-scale { display: flex; font-size: .7rem; font-weight: 500; color: var(--navy-2); margin: 10px 10px 0; text-align: left; }
 @keyframes meter { from { left: 0; } }
-.risk-scale span { flex: none; }
 
 .more, .report-box { margin-bottom: 12px; }
 /* '자세히 보기'와 그 안의 상자: 대메뉴와 같은 방식(흰 바탕 + 가는 테두리). 회색 면은 쓰지 않는다 */
@@ -191,10 +192,11 @@ body.on-result.counting .help-fab { bottom: 140px; }  /* 자동 이동 안내 �
    (칸 전체를 색으로 채우고 굵은 색 막대를 두면 예전 웹의 알림 상자처럼 보인다)
    상태 색은 3가지(위험·주의·이상 없음)만, 그 밖(확인 못 함·해당 없음·안전 근거)은 기본값인 연보라 */
 .cat-head { --tint: #ececff; --ink: #6468d8; width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px 12px 12px;
-  border: 1px solid var(--line); border-radius: 16px; background: var(--card); box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+  border: 1.5px solid color-mix(in srgb, var(--ink) 55%, #fff); border-radius: 16px; background: var(--card); box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
   font: inherit; color: var(--text); cursor: pointer; text-align: left; transition: border-color .15s, box-shadow .15s; }
-.cat-head:hover { border-color: #cbd5e1; box-shadow: 0 2px 8px rgba(15, 23, 42, .06); }
-.cat-head[aria-expanded="true"] { border-color: color-mix(in srgb, var(--ink) 45%, #fff); }
+/* 테두리: 접혀 있을 때도 상태 색 테두리가 보이고, 펼치면 더 진해진다 (12/7 멘토링) */
+.cat-head:hover { box-shadow: 0 2px 8px rgba(15, 23, 42, .06); }
+.cat-head[aria-expanded="true"] { border-color: var(--ink); }
 .cat-head .cat-icon { flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--tint); display: grid; place-items: center; }
 .cat-head .cat-icon svg { stroke: var(--ink); }
 .cat-head.st-danger { --tint: #ffe3e6; --ink: #e5484d; }
@@ -226,7 +228,6 @@ body.on-result.counting .help-fab { bottom: 140px; }  /* 자동 이동 안내 �
 .badge.unknown { background: #e2e8f0; color: #334155; border: 1px solid #94a3b8; }
 .badge.unknown::before { content: "?"; display: inline-grid; place-items: center; width: 1.15em; height: 1.15em; margin-right: 4px; border-radius: 50%; background: #475569; color: #fff; font-size: .68rem; font-weight: 800; vertical-align: .05em; }
 /* 실패한 검사 사유 (결과 카드·점검 결과 트리) */
-.check-why { display: block; margin-top: 2px; font-size: .78rem; color: var(--muted); font-weight: 400; }
 
 .block { background: var(--card); border-radius: 14px; padding: 16px 18px; margin-bottom: 10px; }
 .block h2 { font-size: .98rem; font-weight: 700; margin: 0 0 12px; padding-bottom: 10px; border-bottom: 1px solid #c3cddb; display: flex; align-items: center; gap: 8px; }  /* 상자 제목 아래 선 */
@@ -279,9 +280,9 @@ details summary { cursor: pointer; color: var(--primary); margin: 8px 0 4px; fon
 .help-fab, .help-panel { position: fixed; right: max(16px, calc((100vw - 480px) / 2 + 16px)); z-index: 20; }
 /* 물음표 버튼: 화면의 파란 버튼·파란 강조와 확실히 구분되게 먹색 바탕 + 흰 물음표 + 흰 테두리로 한다.
    (흰 테두리 덕분에 어두운 카메라 화면 위에서도, 밝은 결과 화면 위에서도 또렷하다) 도움말이 열려 있으면 주황색으로 바뀐다 */
-.help-fab { bottom: 20px; width: 56px; height: 56px; border: 3px solid #fff; border-radius: 50%; background: #0f172a; color: #fff; display: grid; place-items: center; cursor: pointer;
+.help-fab { bottom: 20px; width: 56px; height: 56px; border: 3px solid #fff; border-radius: 50%; background: var(--teal); color: #fff; display: grid; place-items: center; cursor: pointer;
   box-shadow: 0 4px 14px rgba(15,23,42,.35); transition: transform .12s, background .15s; }
-.help-fab:hover { background: #1e293b; }
+.help-fab:hover { background: var(--teal-dark); }
 .help-fab[aria-expanded="true"] { background: #f59e0b; color: #0f172a; }
 .help-fab:active { transform: scale(.94); }
 .help-fab svg { width: 28px; height: 28px; }

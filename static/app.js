@@ -333,7 +333,13 @@ const openCats = new Set();
 let openCheck = null;
 let detailMode = false;  // false: 탐지된 항목만(처음) / true: 전체 점검 항목을 분류별로 ('전체 항목 보기' 체크)
 let aiNote = "";         // 'AI 분석' 분류 맨 위에 보여 줄 대표 근거 문장(판정 카드에서 옮겨 온 것)
-const isProblem = (s) => s === "danger" || s === "caution" || s === "unknown";  // 확인 불가도 '확인이 필요한 항목'
+// 화면에 보여 주는 상태는 위험·주의·이상 없음뿐이다. 확인 못 함·해당 없음·'-'·준비 중은 화면에서 뺀다 (12/7 멘토링: 화면 최소화)
+const isShown = (s) => s === "danger" || s === "caution" || s === "safe";
+const RANK = { danger: 3, caution: 2, safe: 1 };
+// 상태가 같을 때 분류를 보여 주는 순서: 중요한 것(피싱 신고 목록이 든 '주소 확인')부터
+const CAT_ORDER = ["official_address", "ai_analysis", "personal_info", "app_install", "safe_evidence"];
+const catOrder = (c) => { const i = CAT_ORDER.indexOf(c.id); return i < 0 ? CAT_ORDER.length : i; };
+const topRank = (checks) => Math.max(0, ...checks.map((k) => RANK[k.status] || 0));
 const isIssue = (s) => s === "danger" || s === "caution";
 const badge = (s) => `<span class="badge ${s}">${STATUS_LABEL[s]}</span>`;
 
@@ -344,7 +350,7 @@ function checkDetail(c) {
       : i.source === "조합 규칙" ? "복합 위험 근거" : "고위험 근거";
     const pts = i.type === "notice" ? " · 점수와 별개인 주의사항"
       : i.tier === "confirmed" ? " · 점수와 관계없이 위험"
-      : i.points ? ` · ${i.tier === "safe" ? "−" : "+"}${i.points}점 (${kind})` : "";
+      : i.points ? ` · ${i.tier === "safe" ? "+" : "−"}${i.points}점 (${kind})` : "";  // 화면 점수는 '안전 점수'(100점에서 깎는 방식)
     return `<li><p>${esc(i.detail)}</p><p class="muted small">출처: ${esc(i.source)}${pts}</p></li>`;
   }).join("");
   return `<div class="check-detail"><ul>${rows}</ul></div>`;
@@ -353,22 +359,32 @@ function checkDetail(c) {
 function renderReport() {
   const d = lastResult;
   const compact = !detailMode;
-  const cnt = { danger: 0, caution: 0, safe: 0, unknown: 0, na: 0, blank: 0, phase2: 0 };
-  d.report.filter((c) => c.kind !== "safe").forEach((c) => c.sections.forEach((s) => s.checks.forEach((k) => cnt[k.status]++)));
-  const total = Object.values(cnt).reduce((a, b) => a + b, 0);
-  const problems = cnt.danger + cnt.caution + cnt.unknown;
+  const cnt = { danger: 0, caution: 0, safe: 0 };
+  d.report.filter((c) => c.kind !== "safe").forEach((c) => c.sections.forEach((s) => s.checks.forEach((k) => { if (isShown(k.status)) cnt[k.status]++; })));
+  const total = cnt.danger + cnt.caution + cnt.safe;
+  const problems = cnt.danger + cnt.caution;
   $("report-sum").textContent = compact
     ? (problems ? `점검 ${total}개 중 확인이 필요한 항목 ${problems}개` : `점검 ${total}개 중 문제로 확인된 항목은 없어요`)
-    : `점검 항목 ${total}개 · 위험 ${cnt.danger} · 주의 ${cnt.caution} · 이상 없음 ${cnt.safe}`
-      + (cnt.unknown ? ` · 확인 못 함 ${cnt.unknown}` : "");
+    : `점검 항목 ${total}개 · 위험 ${cnt.danger} · 주의 ${cnt.caution} · 이상 없음 ${cnt.safe}`;
+
+  // 보여 줄 항목만 남기고 중요도순으로 늘어놓는다: 위험 → 주의 → 이상 없음. 상태가 같으면 CAT_ORDER 순서.
+  // 처음(compact)에는 위험·주의 항목만, '전체 항목 보기'에서는 이상 없음까지 보여 준다. 남는 항목이 없는 분류·묶음은 통째로 뺀다.
+  const cats = d.report.map((c) => {
+    const sections = c.sections.map((s) => ({
+      name: s.name,
+      checks: s.checks.filter((k) => (compact ? isIssue(k.status) : isShown(k.status))).sort((a, b) => RANK[b.status] - RANK[a.status]),
+    })).filter((s) => s.checks.length).sort((a, b) => topRank(b.checks) - topRank(a.checks));
+    const top = topRank(sections.flatMap((s) => s.checks));
+    // 분류의 상태는 화면에 남은 항목으로 다시 정한다 (숨긴 '확인 못 함' 때문에 분류가 '확인 못 함'으로 보이지 않게)
+    const status = c.kind === "safe" ? c.status : top === 3 ? "danger" : top === 2 ? "caution" : "safe";
+    return { ...c, sections, top, status };
+  }).filter((c) => c.sections.length).sort((a, b) => (b.top - a.top) || (catOrder(a) - catOrder(b)));
 
   let html = "";
-  d.report.forEach((c) => {
-    // 처음(compact): 확인이 필요한 항목이 있는 분류만 보여 준다. 펼치면 그 항목만 나온다.
-    if (compact && !c.sections.some((s) => s.checks.some((k) => isProblem(k.status)))) return;
+  cats.forEach((c) => {
     const open = openCats.has(c.id);  // 분류는 처음에 모두 접혀 있고, 누른 분류만 펼친다
-    // 처음 보기에서는 실제로 보이는 항목 수(확인 불가 포함)를, 자세히 보기에서는 위험·경고 수를 센다.
-    const shown = compact ? c.sections.reduce((n, s) => n + s.checks.filter((k) => isProblem(k.status)).length, 0) : c.issues;
+    // 처음 보기에서는 실제로 보이는 항목 수를, 전체 보기에서는 위험·주의 수를 센다.
+    const shown = compact ? c.sections.reduce((n, s) => n + s.checks.length, 0) : c.issues;
     const headInner = `<span class="cat-icon">${CAT_ICONS[c.icon] || ""}</span>
       <span class="cat-name">${esc(c.short)}</span>
       ${shown ? `<span class="cat-count">${shown}건</span>` : ""}
@@ -377,14 +393,12 @@ function renderReport() {
     if (open) {
       if (c.id === "ai_analysis" && aiNote) html += `<p class="cat-note"><span class="pill">AI</span> ${esc(aiNote)}</p>`;
       c.sections.forEach((s) => {
-        const checks = s.checks.filter((k) => !compact || isProblem(k.status));
-        if (!checks.length) return;
+        const checks = s.checks;
         if (s.name) html += `<p class="sec-name">${esc(s.name)}</p>`;
         checks.forEach((k) => {
           const key = `${c.id}/${k.id}`;
           html += `<button class="check" data-check="${key}" aria-expanded="${openCheck === key}">
-            <span class="check-name">${esc(k.name)}${k.status === "unknown"
-              ? `<span class="check-why">${esc(k.summary)}</span>` : ""}</span>${badge(k.status)}</button>`;
+            <span class="check-name">${esc(k.name)}</span>${badge(k.status)}</button>`;
           if (openCheck === key) html += checkDetail(k);
         });
       });
@@ -411,6 +425,8 @@ $("report-detail").addEventListener("change", (e) => {
 // ---------- QR 목적 비교 (안내문 사진 vs 실제 페이지) ----------
 function renderContext(d) {
   const c = d.context;
+  // 비교를 하지 못한 경우(사진 없음·QR만 찍힘·안내문을 읽지 못함)는 칸을 통째로 숨긴다. 스티커 의심만 있으면 그것은 보여 준다
+  $("ctx-block").hidden = c.status !== "ok" && !(c.notice && c.notice.sticker);
   if (c.status === "qr_only") {  // 단순 QR: 비교할 안내문이 없으므로 결과를 비워 둔다
     $("ctx-notice").textContent = "-";
     $("ctx-page").textContent = "-";
@@ -464,7 +480,7 @@ function renderCross(x) {
         ${f.notice_evidence ? `<p class="small"><span class="k">안내문</span> “${esc(f.notice_evidence)}”</p>` : ""}
         ${f.page_evidence ? `<p class="small"><span class="k">페이지</span> “${esc(f.page_evidence)}”</p>` : ""}
       </div>`).join("");
-    html += `<p class="muted small">${x.signal ? `AI 추가 점검 점수 ${x.signal.points}점 (최대 ${x.max_points}점)` : "점수 없음"}</p>`;
+    html += `<p class="muted small">${x.signal ? `AI 추가 점검 감점 ${x.signal.points}점 (최대 ${x.max_points}점)` : "점수 없음"}</p>`;
   }
   if (x.dropped) html += `<p class="muted small">근거 문장을 원문에서 찾지 못한 ${x.dropped}건은 제외했습니다.</p>`;
   $("cross-body").innerHTML = html;
@@ -541,7 +557,10 @@ function friendlyLine(text) {
   return s;
 }
 
-// 킬 스위치 안내 상자: 점수와 관계없이 '위험'으로 판정한 사유를 판정 카드 안에 크게 띄운다. (위험도 점수는 그대로 표시)
+// 킬 스위치 안내 상자: 점수와 관계없이 '위험'으로 판정한 사유를 판정 카드 안에 크게 띄운다. (안전 점수는 그대로 표시)
+// 화면에 보여 주는 점수는 '안전 점수' = 100 − 위험 점수 (12/7 멘토링: 안전할수록 높은 점수).
+// 서버·설정·검증 스크립트의 점수(높을수록 위험)와 판정 기준은 그대로이고, 화면 표시만 뒤집는다.
+const safeScore = (d) => d.risk_display.max - d.risk_display.value;
 function renderKill(d) {
   const ks = d.kill_switches || [];
   const box = $("kill-box");
@@ -549,11 +568,11 @@ function renderKill(d) {
   if (!ks.length) return (box.innerHTML = "");
   box.innerHTML = `<p class="kill-title">${ICONS.danger}<span>즉시 위험 판정</span></p>
     ${ks.map((k) => `<div class="kill-item"><strong>${esc(k.title)}</strong><p>${esc(k.message)}</p></div>`).join("")}
-    <p class="kill-foot">위험도 점수(${d.risk_display.value}점)와 관계없이 위험으로 판정했어요.</p>`;
+    <p class="kill-foot">안전 점수(${safeScore(d)}점)와 관계없이 위험으로 판정했어요.</p>`;
 }
 
 function renderResult(d) {
-  // 첫 화면: 판정(색상) + 위험도(100점 만점) + 대표 예방 수칙 한 줄 + 행동 안내
+  // 첫 화면: 판정(색상) + 안전 점수(100점 만점) + 대표 예방 수칙 한 줄 + 행동 안내
   const unknown = isUnknown(d);
   $("verdict").className = unknown ? "verdict unknown" : `verdict ${d.verdict}${d.safe_level ? " lvl-" + d.safe_level : ""}`;
   // pathLength="1": 아이콘 선이 그려지는 효과(CSS)가 모양에 상관없이 같은 길이로 동작하게 한다
@@ -565,17 +584,15 @@ function renderResult(d) {
   $("one-liner").textContent = line;
   $("one-liner").hidden = !line;
   renderKill(d);
-  // 위험도(100점 만점) + 막대 + 경고·위험 눈금
+  // 안전 점수(100점 만점) + 막대. 막대는 왼쪽이 위험(빨강), 오른쪽이 안전(초록)이고 글자 없이 색으로만 구분한다
   const rd = d.risk_display;
-  countUp($("risk-value"), rd.value);
-  $("risk-fill").style.setProperty("--w", `${rd.value}%`);  // 점의 위치. CSS 애니메이션이 0에서 이 값까지 옮긴다
-  // 위험도 미터의 구간 색(낮음·경고·위험)이 바뀌는 지점. CSS 가 이 값으로 막대를 세 구간으로 칠한다
-  $("risk-bar").style.setProperty("--t1", `${rd.caution}%`);
-  $("risk-bar").style.setProperty("--t2", `${rd.danger}%`);
-  $("mark-caution").style.left = `${rd.caution}%`;
-  $("mark-danger").style.left = `${rd.danger}%`;
-  $("risk-scale").innerHTML = `<span style="width:${rd.caution}%">낮음</span><span style="width:${rd.danger - rd.caution}%">경고 ${rd.caution}</span><span>위험 ${rd.danger}</span>`;
-  // (판정 카드의 '일부 검사를 하지 못했어요' 안내는 뺐다. 검사하지 못한 항목은 점검 결과에 '확인 불가'로 남는다)
+  const score = safeScore(d);
+  countUp($("risk-value"), score);
+  $("risk-fill").style.setProperty("--w", `${score}%`);  // 점의 위치. CSS 애니메이션이 0에서 이 값까지 옮긴다
+  // 구간 색(위험·경고·안전)이 바뀌는 지점. 서버 기준(위험 점수)을 안전 점수 자리로 뒤집어 넣는다
+  $("risk-bar").style.setProperty("--t1", `${rd.max - rd.danger}%`);
+  $("risk-bar").style.setProperty("--t2", `${rd.max - rd.caution}%`);
+  // (판정 카드의 '일부 검사를 하지 못했어요' 안내는 뺐다. 검사하지 못한 항목은 화면에 나오지 않는다)
   $("more").open = false;
 
   // 점검 결과 트리: 분류(대메뉴)는 처음에 모두 접혀 있다. 처음엔 문제가 있는 분류만, '전체 항목 보기'를 체크하면 모든 분류가 나온다.
@@ -616,8 +633,8 @@ function renderResult(d) {
   const b = d.breakdown;
   const ck = d.checks;
   $("detail-body").innerHTML = `<div class="kv">
-    <div><span class="k">피싱 점수</span><span class="v">${d.score}점 (판정 기준: 경고 ${b.thresholds.caution}점 이상, 위험 ${b.thresholds.danger}점 이상 / 최대 100점)</span></div>
-    <div><span class="k">점수 구성</span><span class="v">고위험 근거 +${b.strong}점, 저위험 근거 +${b.weak}점 (합계 ${b.weak_raw}점, 반영 상한 ${b.weak_cap}점), AI 검사 +${b.ai}점 (합계 ${b.ai_raw}점, 반영 상한 ${b.ai_cap}점), 안전 근거 −${b.safe}점</span></div>
+    <div><span class="k">안전 점수</span><span class="v">${score}점 (판정 기준: 안전 ${rd.max - b.thresholds.caution + 1}점 이상, 위험 ${rd.max - b.thresholds.danger}점 이하 / 100점 만점)</span></div>
+    <div><span class="k">점수 구성</span><span class="v">100점에서 고위험 근거 −${b.strong}점, 저위험 근거 −${b.weak}점 (합계 ${b.weak_raw}점, 반영 상한 ${b.weak_cap}점), AI 검사 −${b.ai}점 (합계 ${b.ai_raw}점, 반영 상한 ${b.ai_cap}점), 안전 근거 +${b.safe}점</span></div>
     <div><span class="k">접속 결과</span><span class="v">${esc(ck.fetch)}</span></div>
     <div><span class="k">사이트가 만들어진 날</span><span class="v">${esc(ck.domain_created)}</span></div>
     <div><span class="k">인증서</span><span class="v">${esc(ck.cert)}</span></div>

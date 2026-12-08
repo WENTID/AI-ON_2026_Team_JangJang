@@ -132,7 +132,7 @@ body.on-result.counting .help-fab { bottom: 140px; }  /* 자동 이동 안내 �
 .verdict.safe.lvl-check { --c: var(--caution); --cbg: var(--caution-bg); }  /* 확인 권장: 경고색 */
 .verdict.caution { --c: var(--caution); --cbg: var(--caution-bg); }
 .verdict.danger { --c: var(--danger); --cbg: var(--danger-bg); }
-.verdict.unknown { --c: #475569; --cbg: #e2e8f0; }  /* 확인 못 함: 초록(안전)도 빨강(위험)도 아닌 회색 */
+.verdict.unknown { --c: #475569; --cbg: #e2e8f0; }  /* 확인 불가: 초록(안전)도 빨강(위험)도 아닌 회색 */
 .verdict p { margin: 0; }
 /* 판정을 가운데에 크게: 아이콘 → 판정 문구 → 한 줄 설명. 위험도는 아래에 작게 */
 .verdict-head { display: flex; flex-direction: column; gap: 14px; align-items: center; }
@@ -144,9 +144,8 @@ body.on-result.counting .help-fab { bottom: 140px; }  /* 자동 이동 안내 �
 
 /* 킬 스위치 안내: 점수와 관계없이 '위험'으로 판정한 사유. 판정 카드 안에서 가장 눈에 띄게(빨간 테두리·옅은 빨강 바탕) */
 .kill { margin-top: 16px; padding: 14px 16px; border: 2px solid var(--danger); border-radius: 14px; background: var(--danger-bg); text-align: left; word-break: keep-all; }
-.kill-title { display: flex; align-items: center; gap: 6px; color: var(--danger); font-weight: 800; font-size: 1.02rem; }
-.kill-title svg { width: 20px; height: 20px; flex: none; }
-.kill-item { margin-top: 10px; }
+.kill-item { margin-top: 6px; }
+.kill-item:first-child { margin-top: 0; }
 .kill-item strong { display: block; color: var(--navy-2); font-size: 1rem; }
 .kill-item p { margin-top: 2px !important; font-size: .93rem; color: var(--navy-2); }
 .kill-foot { margin-top: 10px !important; font-size: .82rem; color: var(--danger); font-weight: 600; }
@@ -186,11 +185,10 @@ body.on-result.counting .help-fab { bottom: 140px; }  /* 자동 이동 안내 �
 .report-head { display: flex; align-items: center; justify-content: space-between; margin: 4px 2px 0; }
 .report-head h2 { font-size: 1.1rem; margin: 0; }
 .only { font-size: .82rem; color: var(--muted); display: flex; align-items: center; gap: 4px; }
-#report-sum { margin: 2px 2px 6px; }
 .cat { margin-top: 10px; }
 /* 분류(대메뉴): 흰 카드 + 가는 테두리. 색은 넓은 면에 칠하지 않고 왼쪽 아이콘 칸에만 쓴다.
    (칸 전체를 색으로 채우고 굵은 색 막대를 두면 예전 웹의 알림 상자처럼 보인다)
-   상태 색은 3가지(위험·주의·이상 없음)만, 그 밖(확인 못 함·해당 없음·안전 근거)은 기본값인 연보라 */
+   상태 색은 3가지(위험·주의·이상 없음)만, 그 밖(확인 불가·해당 없음·안전 근거)은 기본값인 연보라 */
 .cat-head { --tint: #ececff; --ink: #6468d8; width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px 12px 12px;
   border: 1.5px solid color-mix(in srgb, var(--ink) 55%, #fff); border-radius: 16px; background: var(--card); box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
   font: inherit; color: var(--text); cursor: pointer; text-align: left; transition: border-color .15s, box-shadow .15s; }
@@ -224,7 +222,7 @@ body.on-result.counting .help-fab { bottom: 140px; }  /* 자동 이동 안내 �
 .badge.na, .badge.info { background: var(--box); color: var(--navy-2); }
 .badge.blank { background: transparent; color: var(--muted); min-width: 2.4em; text-align: center; }
 .badge.phase2 { background: var(--primary-bg); color: var(--primary); }
-/* 확인 못 함: 위험(빨강)과 헷갈리지 않게 회색 바탕 + 진회색 글자 + 물음표로 구분한다 */
+/* 확인 불가: 위험(빨강)과 헷갈리지 않게 회색 바탕 + 진회색 글자 + 물음표로 구분한다 */
 .badge.unknown { background: #e2e8f0; color: #334155; border: 1px solid #94a3b8; }
 .badge.unknown::before { content: "?"; display: inline-grid; place-items: center; width: 1.15em; height: 1.15em; margin-right: 4px; border-radius: 50%; background: #475569; color: #fff; font-size: .68rem; font-weight: 800; vertical-align: .05em; }
 /* 실패한 검사 사유 (결과 카드·점검 결과 트리) */

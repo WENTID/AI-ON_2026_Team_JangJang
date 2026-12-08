@@ -205,8 +205,8 @@ def kill_switches(risk_reasons: list[dict], notices: list[dict]) -> list[dict]:
 
 AGREEMENT_LABEL = {
     "both": "규칙과 AI가 모두 위험 신호를 확인했습니다. (신뢰도 높음)",
-    "rule_only": "AI 의견 불일치: 규칙은 위험 신호를 찾았지만 AI는 찾지 못했습니다. (규칙 점수는 그대로 반영)",
-    "ai_only": "AI만 의심 정황을 찾았습니다. (AI 점수 상한 안에서만 반영)",
+    "rule_only": "AI 의견 불일치: 규칙은 위험 신호를 찾았지만 AI는 찾지 못했습니다. (규칙 결과는 그대로 반영)",
+    "ai_only": "AI만 의심 정황을 찾았습니다. (AI 결과는 정해진 상한 안에서만 반영)",
     "none": "규칙과 AI 모두 위험 신호를 찾지 못했습니다.",
     "not_run": "AI 검사를 하지 않아 규칙 결과와 비교하지 않았습니다.",
 }

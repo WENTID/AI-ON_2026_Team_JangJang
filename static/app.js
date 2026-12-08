@@ -38,18 +38,19 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") setHelp(fa
 // ---------- 1:1 문의 ----------
 // 보내기를 누르면 사용자의 메일 앱이 '받는 사람·제목·내용'이 채워진 채로 열린다. (서버를 거치지 않으므로 서버 코드·키가 필요 없다)
 // CONTACT_EMAIL: 문의를 받을 메일 주소. 비어 있으면 '준비 중' 안내만 보여 주고, 적은 내용은 지우지 않는다.
-const CONTACT_EMAIL = "";
+// 지금 값은 임시 주소다(example.com 은 실제로 메일이 가지 않는 예시용 주소). 실제로 문의를 받으려면 팀 메일 주소로 바꾼다.
+const CONTACT_EMAIL = "owleye.help@example.com";
 $("contact-form").addEventListener("submit", (e) => {
   e.preventDefault();
   const msg = $("contact-msg");
   const say = (text, err = false) => { msg.textContent = text; msg.classList.toggle("err", err); };
   const text = $("contact-text").value.trim();
-  if (text.length < 5) return say("내용을 조금 더 적어 주세요.", true);
-  if (!CONTACT_EMAIL) return say("문의 전송은 준비 중이에요. 적은 내용은 그대로 둘게요.");
+  if (text.length < 5) return say("문의 내용을 5자 이상 입력해 주십시오.", true);
+  if (!CONTACT_EMAIL) return say("문의 접수 기능은 준비 중입니다. 입력하신 내용은 유지됩니다.");
   const subject = `[아울아이 문의] ${$("contact-kind").value}`;
   const body = `${text}\n\n---\n문의 종류: ${$("contact-kind").value}\n보낸 화면: ${location.origin}`;
   location.href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-  say("메일 작성 창이 열렸어요. ‘보내기’를 누르면 문의가 전송돼요.");
+  say("메일 작성 화면이 열렸습니다. 메일을 전송하시면 문의가 접수됩니다.");
 });
 const setMsg = (text) => ($("input-msg").textContent = text || "");
 
@@ -57,7 +58,7 @@ const ICONS = {
   safe: '<svg viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.6 3 8.4 7 9.5 4-1.1 7-4.9 7-9.5V6l-7-3Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="m8.5 12 2.5 2.5 4.5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   caution: '<svg viewBox="0 0 24 24"><path d="M12 4 2.8 19.5h18.4L12 4Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v4.5M12 17.2v.1" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
   danger: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="m9 9 6 6m0-6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
-  // 확인 못 함: 동그라미 안 물음표 (접속 실패로 판정할 근거가 부족할 때)
+  // 확인 불가: 동그라미 안 물음표 (접속 실패로 판정할 근거가 부족할 때)
   unknown: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9.5 9.5a2.6 2.6 0 1 1 3.8 2.3c-.8.5-1.3 1-1.3 2M12 17v.1" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
 };
 
@@ -319,7 +320,7 @@ function sourceTag(source) {
 
 // ---------- 점검 결과 트리: 대분류(예방 수칙) > 중분류 > 검사 항목 ----------
 // 점검 목록 상태 표시: '안전'은 안전을 보장하지 않는다는 원칙에 맞춰 '이상 없음'으로 말한다
-const STATUS_LABEL = { danger: "위험", caution: "주의", safe: "이상 없음", unknown: "확인 못 함", na: "해당 없음", blank: "-", phase2: "준비 중", info: "참고" };
+const STATUS_LABEL = { danger: "위험", caution: "주의", safe: "이상 없음", unknown: "확인 불가", na: "해당 없음", blank: "-", phase2: "준비 중", info: "참고" };
 const CAT_ICONS = {
   globe: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.8 2.5 15.2 0 18M12 3c-2.5 2.8-2.5 15.2 0 18"/></svg>',
   form: '<svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
@@ -333,7 +334,7 @@ const openCats = new Set();
 let openCheck = null;
 let detailMode = false;  // false: 탐지된 항목만(처음) / true: 전체 점검 항목을 분류별로 ('전체 항목 보기' 체크)
 let aiNote = "";         // 'AI 분석' 분류 맨 위에 보여 줄 대표 근거 문장(판정 카드에서 옮겨 온 것)
-// 화면에 보여 주는 상태는 위험·주의·이상 없음뿐이다. 확인 못 함·해당 없음·'-'·준비 중은 화면에서 뺀다 (12/7 멘토링: 화면 최소화)
+// 화면에 보여 주는 상태는 위험·주의·이상 없음뿐이다. 확인 불가·해당 없음·'-'·준비 중은 화면에서 뺀다 (12/7 멘토링: 화면 최소화)
 const isShown = (s) => s === "danger" || s === "caution" || s === "safe";
 const RANK = { danger: 3, caution: 2, safe: 1 };
 // 상태가 같을 때 분류를 보여 주는 순서: 중요한 것(피싱 신고 목록이 든 '주소 확인')부터
@@ -359,14 +360,6 @@ function checkDetail(c) {
 function renderReport() {
   const d = lastResult;
   const compact = !detailMode;
-  const cnt = { danger: 0, caution: 0, safe: 0 };
-  d.report.filter((c) => c.kind !== "safe").forEach((c) => c.sections.forEach((s) => s.checks.forEach((k) => { if (isShown(k.status)) cnt[k.status]++; })));
-  const total = cnt.danger + cnt.caution + cnt.safe;
-  const problems = cnt.danger + cnt.caution;
-  $("report-sum").textContent = compact
-    ? (problems ? `점검 ${total}개 중 확인이 필요한 항목 ${problems}개` : `점검 ${total}개 중 문제로 확인된 항목은 없어요`)
-    : `점검 항목 ${total}개 · 위험 ${cnt.danger} · 주의 ${cnt.caution} · 이상 없음 ${cnt.safe}`;
-
   // 보여 줄 항목만 남기고 중요도순으로 늘어놓는다: 위험 → 주의 → 이상 없음. 상태가 같으면 CAT_ORDER 순서.
   // 처음(compact)에는 위험·주의 항목만, '전체 항목 보기'에서는 이상 없음까지 보여 준다. 남는 항목이 없는 분류·묶음은 통째로 뺀다.
   const cats = d.report.map((c) => {
@@ -375,7 +368,7 @@ function renderReport() {
       checks: s.checks.filter((k) => (compact ? isIssue(k.status) : isShown(k.status))).sort((a, b) => RANK[b.status] - RANK[a.status]),
     })).filter((s) => s.checks.length).sort((a, b) => topRank(b.checks) - topRank(a.checks));
     const top = topRank(sections.flatMap((s) => s.checks));
-    // 분류의 상태는 화면에 남은 항목으로 다시 정한다 (숨긴 '확인 못 함' 때문에 분류가 '확인 못 함'으로 보이지 않게)
+    // 분류의 상태는 화면에 남은 항목으로 다시 정한다 (숨긴 '확인 불가' 때문에 분류가 '확인 불가'로 보이지 않게)
     const status = c.kind === "safe" ? c.status : top === 3 ? "danger" : top === 2 ? "caution" : "safe";
     return { ...c, sections, top, status };
   }).filter((c) => c.sections.length).sort((a, b) => (b.top - a.top) || (catOrder(a) - catOrder(b)));
@@ -513,7 +506,11 @@ function summaryLine(d) {
     return d.verdict === "safe" ? "페이지에 접속하지 못해 주소만 검사했어요. 안전한지 판단할 수 없어요."
       : "페이지에 접속하지 못해 주소만 검사했어요.";
   }
-  if (d.verdict === "safe" && failures.length) return `검사 ${failures.length}가지를 하지 못했어요. 결과가 정확하지 않을 수 있어요.`;
+  // 하지 못한 검사가 있으면 무엇을 못 했는지 말한다 (항목 목록에서는 '확인 불가'를 숨기므로 여기서만 알 수 있다)
+  if (d.verdict === "safe" && failures.length) {
+    const first = failures[0].replace(/\s*\(.*\)\s*$/, "");  // 괄호 안 자세한 사유는 '자세히 보기'에서
+    return `${first}${failures.length > 1 ? ` (외 ${failures.length - 1}가지)` : ""}. 결과가 정확하지 않을 수 있어요.`;
+  }
   // ② 문제 요약
   if (d.verdict === "safe") return SAFE_SUMMARY[d.safe_level] || "";
   return AI_NOTE[d.one_liner] || friendlyLine(d.one_liner);
@@ -528,11 +525,11 @@ const AI_NOTE = {
   "QR코드가 원래 인쇄된 것이 아니라 덧붙인 스티커로 보입니다.": "덧붙인 스티커 QR로 보여요.",
 };
 
-// 페이지에 접속하지 못했는데 위험 신호도 없는 경우: 본 것이 주소뿐이라 '안전'이라고 할 수 없다 → '확인 못 함'
+// 페이지에 접속하지 못했는데 위험 신호도 없는 경우: 본 것이 주소뿐이라 '안전'이라고 할 수 없다 → '확인 불가'
 const fetchFailed = (d) => (d.failures || []).some((f) => f.startsWith("페이지에 접속하지 못해"));
 const isUnknown = (d) => d.verdict === "safe" && fetchFailed(d);
 function friendlyTitle(d) {
-  if (isUnknown(d)) return "확인 못 함";
+  if (isUnknown(d)) return "확인 불가";
   if (d.verdict === "safe") return SAFE_TITLE[d.safe_level] || d.summary;
   return VERDICT_TITLE[d.verdict] || d.summary;  // 모르는 판정이면 서버 원문을 그대로 쓴다
 }
@@ -557,7 +554,8 @@ function friendlyLine(text) {
   return s;
 }
 
-// 킬 스위치 안내 상자: 점수와 관계없이 '위험'으로 판정한 사유를 판정 카드 안에 크게 띄운다. (안전 점수는 그대로 표시)
+// 킬 스위치 안내 상자: 점수와 관계없이 '위험'으로 판정한 사유를 판정 카드 안에 띄운다.
+// 첫 화면 글자를 줄이려고 항목 이름만 굵게 보여 주고(세부 설명·제목 줄은 뺌), 아래에 설명 한 줄만 둔다. 이때 점수·막대는 숨긴다.
 // 화면에 보여 주는 점수는 '안전 점수' = 100 − 위험 점수 (12/7 멘토링: 안전할수록 높은 점수).
 // 서버·설정·검증 스크립트의 점수(높을수록 위험)와 판정 기준은 그대로이고, 화면 표시만 뒤집는다.
 const safeScore = (d) => d.risk_display.max - d.risk_display.value;
@@ -566,9 +564,8 @@ function renderKill(d) {
   const box = $("kill-box");
   box.hidden = !ks.length;
   if (!ks.length) return (box.innerHTML = "");
-  box.innerHTML = `<p class="kill-title">${ICONS.danger}<span>즉시 위험 판정</span></p>
-    ${ks.map((k) => `<div class="kill-item"><strong>${esc(k.title)}</strong><p>${esc(k.message)}</p></div>`).join("")}
-    <p class="kill-foot">안전 점수(${safeScore(d)}점)와 관계없이 위험으로 판정했어요.</p>`;
+  box.innerHTML = `${ks.map((k) => `<div class="kill-item"><strong>${esc(k.title)}</strong></div>`).join("")}
+    <p class="kill-foot">점수와 관계없이 위험으로 판정했어요.</p>`;
 }
 
 function renderResult(d) {
@@ -585,8 +582,11 @@ function renderResult(d) {
   $("one-liner").hidden = !line;
   renderKill(d);
   // 안전 점수(100점 만점) + 막대. 막대는 왼쪽이 위험(빨강), 오른쪽이 안전(초록)이고 글자 없이 색으로만 구분한다
+  // 점수로 정한 판정이 아닐 때는 점수·막대를 숨긴다: 킬 스위치(점수와 관계없이 위험), 확인 불가(접속 실패로 본 것이 없음)
   const rd = d.risk_display;
   const score = safeScore(d);
+  const killed = (d.kill_switches || []).length > 0;
+  $("risk").hidden = killed || unknown;
   countUp($("risk-value"), score);
   $("risk-fill").style.setProperty("--w", `${score}%`);  // 점의 위치. CSS 애니메이션이 0에서 이 값까지 옮긴다
   // 구간 색(위험·경고·안전)이 바뀌는 지점. 서버 기준(위험 점수)을 안전 점수 자리로 뒤집어 넣는다
@@ -608,8 +608,9 @@ function renderResult(d) {
   $("r-final-row").hidden = d.final_url === d.input_url;
   renderContext(d);
 
-  // AI 분석
+  // AI 분석. AI 검사를 아예 하지 않은 경우(신뢰 사이트·피싱 DB 등재로 생략 등)는 칸을 통째로 숨긴다. 실패한 경우는 사유를 보여 준다
   const ai = d.ai;
+  $("ai-block").hidden = ai.status === "skipped" && (!d.cross_check || d.cross_check.status === "skipped");
   let html = "";
   if (ai.status === "ok" && ai.result) {
     const r = ai.result;
@@ -633,7 +634,7 @@ function renderResult(d) {
   const b = d.breakdown;
   const ck = d.checks;
   $("detail-body").innerHTML = `<div class="kv">
-    <div><span class="k">안전 점수</span><span class="v">${score}점 (판정 기준: 안전 ${rd.max - b.thresholds.caution + 1}점 이상, 위험 ${rd.max - b.thresholds.danger}점 이하 / 100점 만점)</span></div>
+    <div><span class="k">안전 점수</span><span class="v">${score}점 (판정 기준: 안전 ${rd.max - b.thresholds.caution + 1}점 이상, 위험 ${rd.max - b.thresholds.danger}점 이하 / 100점 만점)${killed ? " · 점수와 관계없이 위험 판정" : ""}</span></div>
     <div><span class="k">점수 구성</span><span class="v">100점에서 고위험 근거 −${b.strong}점, 저위험 근거 −${b.weak}점 (합계 ${b.weak_raw}점, 반영 상한 ${b.weak_cap}점), AI 검사 −${b.ai}점 (합계 ${b.ai_raw}점, 반영 상한 ${b.ai_cap}점), 안전 근거 +${b.safe}점</span></div>
     <div><span class="k">접속 결과</span><span class="v">${esc(ck.fetch)}</span></div>
     <div><span class="k">사이트가 만들어진 날</span><span class="v">${esc(ck.domain_created)}</span></div>

@@ -469,13 +469,15 @@ function renderCross(x) {
   } else {
     html = x.findings.map((f) => `<div class="cross-item">
         <p class="ctx-line"><span class="badge ${sevCls[f.severity] || "info"}">${esc(f.severity)}</span>
-          <span class="badge info">${esc(f.perspective)}</span> ${esc(f.description)}</p>
+          <span class="badge info">${esc(f.perspective)}</span> ${esc(f.message || f.description)}</p>
+        ${f.message && f.description ? `<p class="small muted"><span class="k">AI 설명</span> ${esc(f.description)}</p>` : ""}
         ${f.notice_evidence ? `<p class="small"><span class="k">안내문</span> “${esc(f.notice_evidence)}”</p>` : ""}
         ${f.page_evidence ? `<p class="small"><span class="k">페이지</span> “${esc(f.page_evidence)}”</p>` : ""}
       </div>`).join("");
     html += `<p class="muted small">${x.signal ? `AI 추가 점검 감점 ${x.signal.points}점 (최대 ${x.max_points}점)` : "점수 없음"}</p>`;
   }
   if (x.dropped) html += `<p class="muted small">근거 문장을 원문에서 찾지 못한 ${x.dropped}건은 제외했습니다.</p>`;
+  if (x.lowered) html += `<p class="muted small">확인되는 사실이 부족한 ${x.lowered}건은 등급을 한 단계 낮췄습니다.</p>`;
   $("cross-body").innerHTML = html;
 }
 

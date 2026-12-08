@@ -377,10 +377,11 @@ def analyze(snap: dict, *, use_ai: bool = True, use_db: bool = True, use_whiteli
         try:
             info = readable_notice(context_image_id) if use_ai and not ai_skip and fetched and has_page else None
             return analyze_cross(context_image_id, info, page=page if fetched else None,
-                                 final_domain=fin_host, use_ai=use_ai, skip=ai_skip, wait=ai_wait)
+                                 final_domain=fin_host, use_ai=use_ai, skip=ai_skip, wait=ai_wait,
+                                 url=final_url if ai_url_cache else None)
         except Exception as e:  # noqa: BLE001 - 자율 영역이 실패해도 나머지 분석은 계속
             return {"status": "error", "message": f"자율 영역 검사 실패 ({type(e).__name__})", "findings": [],
-                    "dropped": 0, "with_notice": False, "max_points": 0, "signal": None}
+                    "dropped": 0, "lowered": 0, "with_notice": False, "max_points": 0, "signal": None}
     cross_job = _ai_pool.submit(cross_task)
 
     if ai_skip:

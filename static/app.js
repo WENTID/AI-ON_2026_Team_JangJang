@@ -222,7 +222,19 @@ let scanning = false;
 
 $("camera-start").addEventListener("click", () => startCamera());
 
+// ---------- 화면 확대(1배·2배·3배) ----------
+// 렌즈 줌이 아니라 '화면 확대'다. 화면에는 가운데를 키워 보여 주고 QR도 그 부분에서 찾지만,
+// 서버에 올리는 사진은 확대하지 않은 넓은 원본이다. → 멀리서도 작은 QR을 읽으면서 안내문(맥락)은 그대로 남는다.
+let zoom = 1;
+function setZoom(z) {
+  zoom = z;
+  $("video").style.transform = z === 1 ? "" : `scale(${z})`;
+  document.querySelectorAll("#zoom button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.zoom) === z)));
+}
+document.querySelectorAll("#zoom button").forEach((b) => b.addEventListener("click", () => setZoom(Number(b.dataset.zoom))));
+
 function setCameraUI(on) {
+  $("zoom").hidden = !on;
   $("camera-idle").hidden = on;
   $("camera-hint").hidden = !on;
   $("video").hidden = !on;
@@ -238,7 +250,9 @@ async function startCamera({ auto = false } = {}) {
     return setMsg("이 주소에서는 카메라를 쓸 수 없습니다. (https 또는 localhost 주소에서만 동작) 아래 '다른 방법으로 검사'를 이용하세요.");
   }
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1280 } } });
+    // 해상도를 높게 요청한다(1920×1080). 포스터 전체를 멀리서 비춰도 작은 QR이 읽힐 만큼 화소가 남게 하기 위함.
+    // ideal 은 '되면 이만큼'이라는 뜻이라, 지원하지 않는 기기는 가능한 가장 가까운 해상도로 켜진다.
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 } } });
   } catch (e) {
     stream = null;
     if (!auto) setMsg("카메라 권한이 없거나 카메라를 찾을 수 없습니다. 아래 '다른 방법으로 검사'를 이용하세요.");
@@ -247,6 +261,7 @@ async function startCamera({ auto = false } = {}) {
   const video = $("video");
   video.srcObject = stream;
   await video.play();
+  setZoom(1);
   setCameraUI(true);
   scanning = true;
   requestAnimationFrame(scanLoop);
@@ -259,19 +274,54 @@ function stopCamera() {
   setCameraUI(false);
 }
 
-function scanLoop() {
+// QR 읽기 도구 두 가지
+//  ① BarcodeDetector: 브라우저에 들어 있는 QR 인식 기능(안드로이드 크롬 등). 작은 QR·기울어진 QR에 강하고 빠르다.
+//  ② jsQR: 위 기능이 없는 브라우저(아이폰 사파리 등)에서 쓰는 기존 라이브러리.
+let detector = null;
+if ("BarcodeDetector" in window) {
+  BarcodeDetector.getSupportedFormats()
+    .then((f) => { if (f.includes("qr_code")) detector = new BarcodeDetector({ formats: ["qr_code"] }); })
+    .catch(() => {});
+}
+const scanCanvas = document.createElement("canvas");  // QR을 찾을 부분만 그려 두는 보이지 않는 캔버스
+const SCAN_GAP_MS = 120;  // 고해상도 화면을 매 프레임 읽으면 기기가 느려지므로 간격을 둔다
+let lastScan = 0;
+
+// 지금 화면에 보이는 부분(확대했으면 가운데 1/zoom)에서 QR을 찾아 내용을 돌려준다. 없으면 빈 문자열.
+async function readQr(video) {
+  const vw = video.videoWidth, vh = video.videoHeight;
+  const w = Math.round(vw / zoom), h = Math.round(vh / zoom);
+  scanCanvas.width = w;
+  scanCanvas.height = h;
+  const ctx = scanCanvas.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(video, (vw - w) / 2, (vh - h) / 2, w, h, 0, 0, w, h);
+  if (detector) {
+    try {
+      const found = await detector.detect(scanCanvas);
+      return found.length ? found[0].rawValue : "";
+    } catch (e) {
+      detector = null;  // 내장 기능이 실패하면 이후로는 jsQR 을 쓴다
+    }
+  }
+  const img = ctx.getImageData(0, 0, w, h);
+  const code = window.jsQR && jsQR(img.data, w, h, { inversionAttempts: "dontInvert" });
+  return (code && code.data) || "";
+}
+
+async function scanLoop(now = performance.now()) {
   if (!scanning) return;
   const video = $("video");
-  if (video.readyState === video.HAVE_ENOUGH_DATA) {
-    const canvas = $("frame");
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    ctx.drawImage(video, 0, 0);
-    const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const code = window.jsQR && jsQR(img.data, img.width, img.height, { inversionAttempts: "dontInvert" });
-    if (code && code.data) {
-      onCameraCode(code.data, canvas);
+  if (video.readyState === video.HAVE_ENOUGH_DATA && now - lastScan >= SCAN_GAP_MS) {
+    lastScan = now;
+    const text = await readQr(video);
+    if (!scanning) return;  // 읽는 동안 카메라가 꺼졌으면 그만둔다
+    if (text) {
+      // 서버에 올릴 사진은 확대하지 않은 넓은 원본 화면 (안내문이 함께 담기도록)
+      const canvas = $("frame");
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext("2d").drawImage(video, 0, 0);
+      onCameraCode(text, canvas);
       return;
     }
   }
@@ -281,7 +331,7 @@ function scanLoop() {
 const isWebUrl = (t) => /^https?:\/\//i.test(t);
 const seenNotWeb = new Set();  // 이미 안내한 '웹 주소가 아닌 QR'. 같은 QR을 계속 비추는 동안 사진을 반복해서 올리지 않는다.
 
-// 카메라(jsQR)는 화면에서 QR을 하나만 잡는다. 그 순간의 화면을 서버에 올려 QR을 모두 다시 읽고,
+// 카메라는 화면에서 QR을 하나만 잡는다. 그 순간의 화면을 서버에 올려 QR을 모두 다시 읽고,
 // 2개 이상이면 목록에서 고르게 한다. 올린 화면(안내문 포함)은 맥락 분석에도 쓴다.
 async function onCameraCode(text, canvas) {
   scanning = false;

@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <!-- ?v=숫자: 화면 파일을 고치면 이 숫자를 올린다. 브라우저가 옛 사본을 쓰지 않고 새 파일을 받게 하는 장치 -->
-  <link rel="stylesheet" href="/static/style.css?v=52">
+  <link rel="stylesheet" href="/static/style.css?v=53">
   <!-- jsQR: 카메라 영상에서 QR을 실시간으로 읽는 라이브러리 -->
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 </head>
@@ -65,6 +65,12 @@
         <span class="small">버튼을 누르고 카메라 권한을 허용해 주세요</span>
       </div>
       <div class="camera-hint" id="camera-hint" hidden>QR과 주변 안내문이 함께 보이도록 비춰 주세요</div>
+      <!-- 화면 확대: QR이 작게 보일 때 다가가지 않고 키워서 읽는다. 올리는 사진은 넓은 원본 그대로다 (app.js '화면 확대') -->
+      <div class="zoom" id="zoom" role="group" aria-label="화면 확대" hidden>
+        <button type="button" data-zoom="1" aria-pressed="true">1배</button>
+        <button type="button" data-zoom="2" aria-pressed="false">2배</button>
+        <button type="button" data-zoom="3" aria-pressed="false">3배</button>
+      </div>
     </div>
     <p class="error" id="input-msg" role="alert"></p>
 
@@ -312,7 +318,7 @@
   </div>
 </div>
 
-<script src="/static/app.js?v=49"></script>
+<script src="/static/app.js?v=50"></script>
 <!-- PWA: 서비스워커 등록. 지원하지 않거나 실패해도 앱은 평소처럼 동작한다 -->
 <script>
   if ("serviceWorker" in navigator) {
